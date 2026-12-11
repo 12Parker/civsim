@@ -1,0 +1,52 @@
+# Checks on every push and pull request. Everything here is the standard library plus pytest (and ruff for lint).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    name: lint, quick tests, hashes, scenarios, determinism
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pytest ruff
+      - name: lint (ruff)
+        run: ruff check civsim tests scripts
+      - name: quick tests (long rule-bot runs left for the full job)
+        run: python -m pytest -q -m "not slow" -p no:cacheprovider
+      - name: old worlds play exactly as before
+        run: python scripts/hashcheck.py
+      - name: scenarios
+        run: python -m civsim.sim.scenario scenarios
+      - name: same play under different hash seeds
+        run: |
+          python -m civsim.sim.diverge selfcheck --turns 300
+          python -m civsim.sim.diverge selfcheck --world worlds/realm-pair.json --turns 150
+
+  full:
+    name: full suite and golden numbers
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pytest
+      - name: slow tests
+        run: python -m pytest -q -m slow -p no:cacheprovider
+      - name: golden numbers (rule bots on six worlds, three seeds)
+        run: python -m civsim.sim.golden --workers 4

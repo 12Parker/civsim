@@ -1,0 +1,622 @@
+{
+ "name": "evo",
+ "grid": "hex",
+ "seed": 2,
+ "day_length": 10,
+ "world_genome": {
+  "water": 0.08,
+  "forest": 0.22,
+  "rock": 0.07,
+  "clump": 2.0,
+  "berry_cap": 4.0,
+  "berry_growth": 0.12,
+  "berry_spread": 0.03,
+  "fish_growth": 0.12,
+  "wood_growth": 0.04,
+  "season_amp": 0.5,
+  "lifespan": 700.0,
+  "mutation_sigma": 0.12
+ },
+ "map": [
+  "RRGGGGGGGGGGGGGG",
+  "RGGGGGGGGGGGGGGG",
+  "RRGGGGGFRRGRGGGG",
+  "FGGGGRRRRFGGGGGG",
+  "FFGGRGGFGGFFGGGG",
+  "FFGGGGFGGGFFFGGG",
+  "FFFGGGFGGGGFWFFF",
+  "FFGGFFWWGGFWGFFF",
+  "FGGGFFFWWGGWFGGF",
+  "GGGGGGWWWWFFGGGG",
+  "GGGGGGGGWGGFFGGG",
+  "WWWGGGGGGGFFGGGG"
+ ],
+ "terrain": {
+  "G": {
+   "name": "grass",
+   "walkable": true,
+   "buildable": true,
+   "resources": {
+    "berries": 4
+   }
+  },
+  "F": {
+   "name": "forest",
+   "walkable": true,
+   "buildable": false,
+   "resources": {
+    "wood": 6,
+    "berries": 1
+   }
+  },
+  "W": {
+   "name": "water",
+   "walkable": false,
+   "buildable": false,
+   "resources": {
+    "fish": 5
+   }
+  },
+  "R": {
+   "name": "rock",
+   "walkable": true,
+   "buildable": false,
+   "resources": {
+    "stone": 12
+   }
+  }
+ },
+ "resources": {
+  "wood": {
+   "regen_every": 8
+  },
+  "stone": {
+   "regen_every": 0
+  },
+  "berries": {
+   "food": true,
+   "nutrition": 2,
+   "regen_every": 5
+  },
+  "fish": {
+   "food": true,
+   "nutrition": 4,
+   "regen_every": 4,
+   "gather_from": "adjacent",
+   "requires_tool": "fishing_rod"
+  }
+ },
+ "recipes": {
+  "stone_axe": {
+   "kind": "item",
+   "cost": {
+    "wood": 1,
+    "stone": 2
+   },
+   "description": "Doubles wood gathered."
+  },
+  "fishing_rod": {
+   "kind": "item",
+   "cost": {
+    "wood": 2
+   },
+   "description": "Lets you catch fish from the water's edge."
+  },
+  "basket": {
+   "kind": "item",
+   "cost": {
+    "wood": 3
+   },
+   "description": "Doubles berries gathered.",
+   "discover": {
+    "after": {
+     "gathered:berries": 10
+    }
+   }
+  },
+  "fire": {
+   "kind": "building",
+   "cost": {
+    "wood": 3,
+    "stone": 1
+   },
+   "description": "Food eaten within 1 tile is cooked: +1 for berries, +2 for fish.",
+   "effects": {
+    "cook_bonus": {
+     "berries": 1,
+     "fish": 2
+    },
+    "radius": 1
+   }
+  },
+  "hut": {
+   "kind": "building",
+   "cost": {
+    "wood": 6,
+    "stone": 2
+   },
+   "description": "Resting within 1 tile recovers 3 extra energy.",
+   "effects": {
+    "rest_bonus": 3,
+    "radius": 1
+   }
+  },
+  "farm": {
+   "kind": "building",
+   "cost": {
+    "wood": 2,
+    "berries": 3
+   },
+   "requires_known": [
+    "hut"
+   ],
+   "description": "Turns its tile into a berry patch: holds up to 6 berries, regrows every 2 turns.",
+   "effects": {
+    "tile_resources": {
+     "berries": {
+      "max": 6,
+      "regen_every": 2
+     }
+    }
+   },
+   "discover": {
+    "requires_known": [
+     "hut"
+    ],
+    "after": {
+     "gathered:berries": 15,
+     "built": 1
+    }
+   }
+  },
+  "storehouse": {
+   "kind": "building",
+   "cost": {
+    "wood": 8,
+    "stone": 4
+   },
+   "description": "Its owner can carry 10 more things.",
+   "effects": {
+    "owner_capacity": 10
+   },
+   "discover": {
+    "requires_known": [
+     "hut"
+    ],
+    "after": {
+     "gathered": 40,
+     "built": 1
+    }
+   }
+  },
+  "market": {
+   "kind": "building",
+   "cost": {
+    "wood": 6,
+    "stone": 6
+   },
+   "description": "Trade offers made within 1 tile of a market reach anyone within 6 tiles.",
+   "effects": {
+    "trade_range": 6,
+    "radius": 1
+   },
+   "discover": {
+    "after": {
+     "trade_completed": 2
+    }
+   }
+  }
+ },
+ "items": {
+  "stone_axe": {
+   "gather_bonus": {
+    "wood": 2
+   }
+  },
+  "fishing_rod": {
+   "enables": [
+    "fish"
+   ]
+  },
+  "basket": {
+   "gather_bonus": {
+    "berries": 2
+   }
+  }
+ },
+ "body": {
+  "max_satiety": 10,
+  "max_health": 5,
+  "hunger_every": 3,
+  "starve_damage": 1,
+  "heal_every": 5,
+  "heal_min_satiety": 6
+ },
+ "ecology": {
+  "berries": {
+   "growth": 0.12,
+   "spread": 0.03
+  },
+  "fish": {
+   "growth": 0.12,
+   "spread": 0.05
+  },
+  "wood": {
+   "growth": 0.04,
+   "spread": 0.0
+  }
+ },
+ "seasons": {
+  "days_per_season": 3,
+  "amplitude": 0.5
+ },
+ "life": {
+  "lifespan": 700,
+  "mutation_sigma": 0.12
+ },
+ "people": [
+  {
+   "id": "f0",
+   "name": "Denri",
+   "pos": [
+    14,
+    2
+   ],
+   "traits": [
+    "industrious",
+    "family-minded"
+   ],
+   "genome": {
+    "curiosity": 1.0287,
+    "social": 1.0504,
+    "ambition": 1.6958,
+    "hunger": 1.0278,
+    "rest": 1.3749,
+    "safety": 1.244,
+    "kin": 1.6665,
+    "metabolism": 1.0542,
+    "vision": 1.7106,
+    "hue": 0.0
+   },
+   "inventory": {},
+   "known_recipes": [
+    "hut",
+    "stone_axe"
+   ],
+   "age": 133
+  },
+  {
+   "id": "f1",
+   "name": "Caka",
+   "pos": [
+    13,
+    1
+   ],
+   "traits": [
+    "industrious"
+   ],
+   "genome": {
+    "curiosity": 0.7936,
+    "social": 0.743,
+    "ambition": 1.6971,
+    "hunger": 1.2894,
+    "rest": 1.2488,
+    "safety": 0.7643,
+    "kin": 0.8175,
+    "metabolism": 1.1377,
+    "vision": 2.2874,
+    "hue": 0.0833
+   },
+   "inventory": {},
+   "known_recipes": [
+    "hut",
+    "fishing_rod"
+   ],
+   "age": 114
+  },
+  {
+   "id": "f2",
+   "name": "Gibri",
+   "pos": [
+    13,
+    2
+   ],
+   "traits": [
+    "industrious",
+    "cautious",
+    "family-minded"
+   ],
+   "genome": {
+    "curiosity": 1.0808,
+    "social": 1.2225,
+    "ambition": 1.6129,
+    "hunger": 1.1841,
+    "rest": 0.8406,
+    "safety": 1.4544,
+    "kin": 1.7403,
+    "metabolism": 0.908,
+    "vision": 1.773,
+    "hue": 0.1667
+   },
+   "inventory": {},
+   "known_recipes": [
+    "hut",
+    "fire"
+   ],
+   "age": 158
+  },
+  {
+   "id": "f3",
+   "name": "Ritoya",
+   "pos": [
+    13,
+    3
+   ],
+   "traits": [
+    "curious",
+    "fast-living"
+   ],
+   "genome": {
+    "curiosity": 1.5885,
+    "social": 0.8946,
+    "ambition": 0.8473,
+    "hunger": 0.8422,
+    "rest": 0.9821,
+    "safety": 1.2781,
+    "kin": 1.0969,
+    "metabolism": 1.2042,
+    "vision": 2.2494,
+    "hue": 0.25
+   },
+   "inventory": {},
+   "known_recipes": [
+    "hut",
+    "stone_axe"
+   ],
+   "age": 122
+  },
+  {
+   "id": "f4",
+   "name": "Pafa",
+   "pos": [
+    14,
+    1
+   ],
+   "traits": [
+    "curious",
+    "social",
+    "industrious",
+    "hoards food",
+    "needs rest",
+    "cautious",
+    "family-minded"
+   ],
+   "genome": {
+    "curiosity": 1.6962,
+    "social": 1.4797,
+    "ambition": 1.4886,
+    "hunger": 1.6128,
+    "rest": 1.6823,
+    "safety": 1.4912,
+    "kin": 1.728,
+    "metabolism": 0.9458,
+    "vision": 2.1225,
+    "hue": 0.3333
+   },
+   "inventory": {},
+   "known_recipes": [
+    "hut",
+    "fishing_rod"
+   ],
+   "age": 123
+  },
+  {
+   "id": "f5",
+   "name": "Brivano",
+   "pos": [
+    14,
+    3
+   ],
+   "traits": [
+    "curious",
+    "hoards food",
+    "cautious"
+   ],
+   "genome": {
+    "curiosity": 1.7056,
+    "social": 1.0717,
+    "ambition": 1.2005,
+    "hunger": 1.6382,
+    "rest": 0.8958,
+    "safety": 1.7087,
+    "kin": 0.8334,
+    "metabolism": 0.814,
+    "vision": 1.8508,
+    "hue": 0.4167
+   },
+   "inventory": {},
+   "known_recipes": [
+    "hut",
+    "fire"
+   ],
+   "age": 123
+  },
+  {
+   "id": "f6",
+   "name": "Kail",
+   "pos": [
+    15,
+    2
+   ],
+   "traits": [
+    "industrious"
+   ],
+   "genome": {
+    "curiosity": 1.2698,
+    "social": 0.9486,
+    "ambition": 1.5752,
+    "hunger": 1.1094,
+    "rest": 0.9989,
+    "safety": 1.3697,
+    "kin": 0.8581,
+    "metabolism": 0.9582,
+    "vision": 2.4262,
+    "hue": 0.5
+   },
+   "inventory": {},
+   "known_recipes": [
+    "hut",
+    "stone_axe"
+   ],
+   "age": 114
+  },
+  {
+   "id": "f7",
+   "name": "Noor",
+   "pos": [
+    12,
+    1
+   ],
+   "traits": [
+    "ordinary"
+   ],
+   "genome": {
+    "curiosity": 1.1414,
+    "social": 0.9627,
+    "ambition": 1.0598,
+    "hunger": 0.9588,
+    "rest": 0.9521,
+    "safety": 1.3411,
+    "kin": 1.0533,
+    "metabolism": 0.9864,
+    "vision": 2.2678,
+    "hue": 0.5833
+   },
+   "inventory": {},
+   "known_recipes": [
+    "hut",
+    "fishing_rod"
+   ],
+   "age": 152
+  },
+  {
+   "id": "f8",
+   "name": "Salu",
+   "pos": [
+    12,
+    2
+   ],
+   "traits": [
+    "family-minded"
+   ],
+   "genome": {
+    "curiosity": 0.9855,
+    "social": 1.037,
+    "ambition": 1.3056,
+    "hunger": 0.8222,
+    "rest": 1.3806,
+    "safety": 1.4461,
+    "kin": 1.7053,
+    "metabolism": 0.9139,
+    "vision": 1.5541,
+    "hue": 0.6667
+   },
+   "inventory": {},
+   "known_recipes": [
+    "hut",
+    "fire"
+   ],
+   "age": 153
+  },
+  {
+   "id": "f9",
+   "name": "Eldowen",
+   "pos": [
+    12,
+    3
+   ],
+   "traits": [
+    "hoards food",
+    "needs rest",
+    "cautious"
+   ],
+   "genome": {
+    "curiosity": 1.3274,
+    "social": 1.3174,
+    "ambition": 1.2655,
+    "hunger": 1.7342,
+    "rest": 1.7384,
+    "safety": 1.5828,
+    "kin": 1.1773,
+    "metabolism": 1.0059,
+    "vision": 2.0248,
+    "hue": 0.75
+   },
+   "inventory": {},
+   "known_recipes": [
+    "hut",
+    "stone_axe"
+   ],
+   "age": 132
+  },
+  {
+   "id": "f10",
+   "name": "Orbene",
+   "pos": [
+    13,
+    0
+   ],
+   "traits": [
+    "curious",
+    "hoards food"
+   ],
+   "genome": {
+    "curiosity": 1.6608,
+    "social": 0.7812,
+    "ambition": 1.0211,
+    "hunger": 1.5378,
+    "rest": 0.7093,
+    "safety": 0.8113,
+    "kin": 1.0682,
+    "metabolism": 0.8866,
+    "vision": 1.6469,
+    "hue": 0.8333
+   },
+   "inventory": {},
+   "known_recipes": [
+    "hut",
+    "fishing_rod"
+   ],
+   "age": 178
+  },
+  {
+   "id": "f11",
+   "name": "Haelle",
+   "pos": [
+    13,
+    4
+   ],
+   "traits": [
+    "ordinary"
+   ],
+   "genome": {
+    "curiosity": 1.1986,
+    "social": 0.7679,
+    "ambition": 0.8465,
+    "hunger": 0.7319,
+    "rest": 1.4305,
+    "safety": 1.2693,
+    "kin": 0.7508,
+    "metabolism": 1.0731,
+    "vision": 1.5062,
+    "hue": 0.9167
+   },
+   "inventory": {},
+   "known_recipes": [
+    "hut",
+    "fire"
+   ],
+   "age": 123
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+{"about": "Ada carries the wood and stone for a hut and builds one",
+ "world": "base", "seed": 1,
+ "people": [{"id": "ada", "name": "Ada", "pos": [2, 1], "traits": ["likes making things"],
+             "known_recipes": ["hut"], "inventory": {"wood": 6, "stone": 2}}],
+ "turns": 30,
+ "expect": [{"event": "built", "actor": "ada", "data": {"type": "hut"}, "before_turn": 30}]}

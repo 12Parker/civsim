@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Gazette · civsim</title>
+<style>
+  :root {
+    --paper: #f4efe3; --ink: #1f1b16; --muted: #6b6255; --rule: #2a241d; --faint: #d8cfbd; --accent: #8a2a1b;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #1d1b18; --ink: #ece4d4; --muted: #a39a8a; --rule: #d9cfbd; --faint: #3a362f; --accent: #e08a6c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.5 var(--serif); }
+  main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 48px; }
+  .back { position: sticky; top: 0; z-index: 3; display: flex; gap: 14px; justify-content: space-between; padding: 8px 0;
+          background: var(--paper); font-size: 15px; }
+  .back a { color: var(--ink); text-decoration: none; border: 1px solid var(--faint); border-radius: 3px; padding: 4px 10px; }
+  .back a:hover { border-color: var(--ink); }
+  .masthead { text-align: center; border-bottom: 3px double var(--rule); padding-bottom: 6px; }
+  .masthead h1 { font-size: clamp(36px, 8vw, 72px); line-height: 1; margin: 6px 0 4px; letter-spacing: .01em;
+                 font-weight: 700; font-variant: small-caps; }
+  .dateline { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--rule);
+              border-bottom: 1px solid var(--rule); padding: 4px 2px; font-size: 14px; color: var(--muted); margin-top: 6px; }
+  nav { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 12px 0; flex-wrap: wrap; }
+  nav button, nav select { font: 14px var(--serif); background: transparent; color: var(--ink); border: 1px solid var(--faint);
+                           padding: 4px 10px; border-radius: 3px; cursor: pointer; }
+  nav button:disabled { opacity: .35; cursor: default; }
+  .lead { border-bottom: 1px solid var(--rule); padding: 14px 0 18px; text-align: center; }
+  .lead h2 { font-size: clamp(26px, 4.6vw, 44px); line-height: 1.12; margin: 0 auto 10px; max-width: 860px; }
+  .lead p { max-width: 720px; margin: 0 auto; font-size: 19px; }
+  .lead .kicker { text-transform: uppercase; letter-spacing: .14em; font-size: 12px; color: var(--accent); margin-bottom: 6px; }
+  .cols { columns: 3 260px; column-gap: 28px; column-rule: 1px solid var(--faint); margin-top: 18px; }
+  section { break-inside: avoid; margin: 0 0 18px; }
+  section h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .14em; margin: 0 0 6px; padding-bottom: 3px;
+               border-bottom: 1px solid var(--rule); }
+  section ul { list-style: none; margin: 0; padding: 0; }
+  section li { padding: 5px 0; border-bottom: 1px dotted var(--faint); }
+  section li.big { font-weight: 600; }
+  section li .go { font-size: 12px; color: var(--accent); cursor: pointer; margin-left: 6px; white-space: nowrap; }
+  .numbers { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; font-size: 14px; color: var(--muted);
+             border-top: 1px solid var(--rule); margin-top: 8px; padding-top: 8px; }
+  .numbers b { color: var(--ink); font-size: 18px; }
+  .empty { text-align: center; color: var(--muted); padding: 60px 0; }
+  .issues { margin-top: 28px; border-top: 3px double var(--rule); padding-top: 8px; }
+  .issues h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .14em; margin: 0 0 6px; }
+  .issues ol { list-style: none; padding: 0; margin: 0; columns: 2 300px; column-gap: 28px; }
+  .issues li { padding: 3px 0; font-size: 15px; cursor: pointer; break-inside: avoid; }
+  .issues li:hover { color: var(--accent); }
+  .issues li span { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="back"><a href="/3d" id="back">← Back to the world</a><a href="/" id="to2d">Map and people (2D)</a></div>
+  <header class="masthead">
+    <h1 id="name">The Gazette</h1>
+    <div class="dateline"><span id="date">…</span><span id="motto">All the news of the land, set down each day</span><span id="live"></span></div>
+  </header>
+  <nav>
+    <button id="prev">← Earlier</button>
+    <select id="pick" aria-label="Pick an issue"></select>
+    <button id="next">Later →</button>
+    <button id="latest">Today's paper</button>
+  </nav>
+  <article id="page"><p class="empty">Waiting for the first edition…</p></article>
+  <div class="issues"><h3>Back issues</h3><ol id="index"></ol></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const TOKEN = new URLSearchParams(location.search).get("token");
+let INDEX = [], DAY = null, FOLLOW = true;
+let chan = null;
+try { chan = new BroadcastChannel("civsim-paper"); } catch { /* old browser */ }
+
+async function load(day) {
+  const q = day == null ? "" : `?day=${day}`;
+  const r = await fetch("/gazette" + q).then((r) => r.json());
+  INDEX = r.index || [];
+  $("name").textContent = `The ${r.name ? r.name.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) + " " : ""}Gazette`;
+  document.title = $("name").textContent;
+  draw(r.edition);
+  drawIndex();
+}
+
+function draw(ed) {
+  if (!ed) { $("page").innerHTML = `<p class="empty">No edition yet: the first one comes out at the end of the day.</p>`; return; }
+  DAY = ed.day;
+  $("date").textContent = `Day ${ed.day} · ${ed.season}, year ${ed.year}`;
+  $("live").textContent = FOLLOW ? "Today's edition" : "";
+  const lead = ed.lead, story = ed.story;
+  const head = story?.headline || lead?.text || "A quiet day";
+  const body = story?.text || (story ? "" : (lead ? "" : "Nothing of note was reported."));
+  let html = `<div class="lead"><div class="kicker">${esc(lead ? sectionOf(ed, lead) : "")}</div><h2>${esc(head)}</h2>`
+    + (body ? `<p>${esc(body)}</p>` : "")
+    + (lead?.pos ? `<p><span class="go" data-x="${lead.pos[0]}" data-y="${lead.pos[1]}">see it in the world →</span></p>` : "")
+    + `<div class="numbers"><span><b>${ed.alive ?? "?"}</b> living</span><span><b>${ed.born}</b> born</span><span><b>${ed.died}</b> died</span></div></div>`;
+  html += `<div class="cols">`;
+  for (const [name, items] of Object.entries(ed.sections || {})) {
+    html += `<section><h3>${esc(name)}</h3><ul>` + items.map((i) =>
+      `<li class="${i.weight >= 4 ? "big" : ""}">${esc(i.text)}${i.pos ? `<span class="go" data-x="${i.pos[0]}" data-y="${i.pos[1]}">map</span>` : ""}</li>`).join("")
+      + `</ul></section>`;
+  }
+  html += `</div>`;
+  $("page").innerHTML = html;
+  $("page").querySelectorAll(".go").forEach((el) => el.onclick = () => goto(+el.dataset.x, +el.dataset.y));
+  const days = INDEX.map((e) => e.day);
+  $("prev").disabled = !days.length || ed.day <= days[0];
+  $("next").disabled = !days.length || ed.day >= days.at(-1);
+}
+
+function sectionOf(ed, item) {
+  for (const [name, items] of Object.entries(ed.sections || {}))
+    if (items.some((i) => i.text === item.text && i.turn === item.turn)) return name;
+  return "";
+}
+
+function drawIndex() {
+  const rev = [...INDEX].reverse();
+  $("pick").innerHTML = rev.map((e) => `<option value="${e.day}" ${e.day === DAY ? "selected" : ""}>Day ${e.day} · ${esc(e.season)}, year ${e.year}</option>`).join("");
+  $("index").innerHTML = rev.slice(0, 60).map((e) =>
+    `<li data-day="${e.day}"><span>Day ${e.day}:</span> ${esc(e.headline || "a quiet day")}</li>`).join("");
+  $("index").querySelectorAll("li").forEach((el) => el.onclick = () => { FOLLOW = false; load(+el.dataset.day); scrollTo(0, 0); });
+}
+
+function goto(x, y) {
+  if (chan) chan.postMessage({ goto: [x, y] });   // an open 3D tab flies there
+  else window.open(`/3d?at=${x},${y}` + (TOKEN ? `&token=${encodeURIComponent(TOKEN)}` : ""), "civsim-3d");
+}
+
+$("prev").onclick = () => { const d = INDEX.map((e) => e.day).filter((d) => d < DAY).at(-1); if (d != null) { FOLLOW = false; load(d); } };
+$("next").onclick = () => { const d = INDEX.map((e) => e.day).find((d) => d > DAY); if (d != null) { FOLLOW = d === INDEX.at(-1).day; load(d); } };
+$("latest").onclick = () => { FOLLOW = true; load(null); };
+function goBack(e) {                               // opened from the 3D view: close this window and return to it
+  if (window.opener && !window.opener.closed) { e?.preventDefault(); window.opener.focus(); window.close(); }
+}
+$("back").onclick = goBack;
+addEventListener("keydown", (e) => { if (e.key === "Escape") { if (window.opener && !window.opener.closed) goBack(e); else location.href = "/3d"; } });
+$("pick").onchange = (e) => { FOLLOW = false; load(+e.target.value); };
+load(null);
+setInterval(() => { if (FOLLOW) load(null); }, 20000);   // a new edition each world day
+</script>
+</body>
+</html>

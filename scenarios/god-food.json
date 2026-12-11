@@ -1,0 +1,6 @@
+{"about": "Berries a god drops at someone's feet get eaten",
+ "world": "base", "seed": 1,
+ "people": [{"id": "ada", "name": "Ada", "pos": [4, 6], "satiety": 3, "known_recipes": [], "inventory": {}}],
+ "god": [{"turn": 1, "do": "food", "pos": [4, 6], "amount": 8}],
+ "turns": 10,
+ "expect": [{"event": "ate", "actor": "ada", "data": {"item": "berries"}, "before_turn": 8}]}

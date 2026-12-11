@@ -1,0 +1,6 @@
+{"about": "Two people living side by side: one learns a recipe the other knows",
+ "world": "base", "seed": 4,
+ "people": [{"id": "ada", "name": "Ada", "pos": [2, 3], "traits": ["social"], "known_recipes": ["stone_axe", "hut"], "inventory": {}},
+            {"id": "bram", "name": "Bram", "pos": [2, 4], "traits": ["curious", "social"], "known_recipes": ["fishing_rod"], "inventory": {}}],
+ "turns": 300,
+ "expect": [{"event": "learned_recipe", "at_least": 1}, {"alive": ["ada", "bram"]}]}

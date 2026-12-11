@@ -1,0 +1,9 @@
+{"about": "A small people with real days sleep at night, work their trades in hours and get better at them",
+ "world": {"gen": {"seed": 7, "width": 40, "height": 30, "founders": 4, "bands": 1, "geo": true, "fire": true, "build": true,
+                   "society": true, "day": true}},
+ "seed": 1,
+ "turns": 960,
+ "expect": [{"event": "activity_started", "data": {"action": "sleep"}, "at_least": 20},
+            {"event": "activity_started", "data": {"action": "gather"}, "at_least": 10},
+            {"event": "skill_up", "at_least": 8}, {"event": "meal", "at_least": 10},
+            {"no_event": "died"}]}

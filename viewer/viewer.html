@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>civsim replay</title>
+<style>
+  :root {
+    --lichen: #e3ebe1;
+    --paper: #f2f5f0;
+    --pine: #1f2d26;
+    --moss: #5d7363;
+    --slate: #8d9691;
+    --lake: #4b7699;
+    --grass: #a9c389;
+    --forest: #3e6a4b;
+    --rock: #9a968d;
+    --water: #5f8fb4;
+    --night: #17202f;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--lichen);
+    color: var(--pine);
+    font: 15px/1.45 var(--sans);
+    min-height: 100vh;
+  }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--lake); outline-offset: 2px; }
+
+  .bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
+    padding: 14px 24px; border-bottom: 1px solid #c9d4c8; background: var(--paper);
+  }
+  .bar h1 { font: 600 19px/1.2 var(--serif); margin: 0; letter-spacing: 0.01em; }
+  .clock { font-variant-numeric: tabular-nums; color: var(--moss); min-width: 14ch; }
+  .clock b { color: var(--pine); font-weight: 600; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 280px; min-width: 0; }
+  .controls button {
+    border: 1px solid #b8c5b7; background: #fff; border-radius: 6px; padding: 5px 11px; cursor: pointer;
+  }
+  .controls button[aria-pressed="true"] { background: var(--pine); color: var(--paper); border-color: var(--pine); }
+  .controls input[type=range] { flex: 1; accent-color: var(--forest); min-width: 120px; }
+  .speed { color: var(--moss); font-size: 13px; }
+  .load { font-size: 13px; color: var(--moss); }
+  .load input { display: none; }
+  .load label { text-decoration: underline; cursor: pointer; }
+  #loaderr { color: #a3402a; }
+
+  main {
+    display: grid; grid-template-columns: minmax(320px, 560px) minmax(340px, 1fr);
+    gap: 24px; padding: 24px; max-width: 1280px; margin: 0 auto;
+  }
+  .world { display: flex; flex-direction: column; gap: 16px; }
+  .mapwrap { position: relative; border-radius: 10px; overflow: hidden; background: #cfd9cd; box-shadow: 0 1px 0 #c3cfc2; }
+  svg.map { display: block; width: 100%; height: auto; }
+  .nightfall {
+    position: absolute; inset: auto 0 0 0; padding: 10px 14px; color: #dfe6f1;
+    font: italic 15px/1.35 var(--serif); background: linear-gradient(transparent, rgba(23,32,47,.85));
+    opacity: 0; transition: opacity .6s;
+  }
+  .nightfall.show { opacity: 1; }
+
+  .story { background: var(--paper); border-radius: 10px; padding: 14px 18px; }
+  .story h2, .person h2 { font: 600 15px/1.3 var(--sans); margin: 0 0 8px; }
+  .story ul { list-style: none; margin: 0; padding: 0; font: 15px/1.5 var(--serif); }
+  .story li { padding: 3px 0 3px 16px; position: relative; }
+  .story li::before {
+    content: ""; position: absolute; left: 0; top: 0.72em; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--c, var(--slate));
+  }
+  .story .quiet { color: var(--slate); font-style: italic; }
+
+  .people { display: flex; flex-direction: column; gap: 14px; }
+  .person {
+    background: var(--paper); border-radius: 10px; padding: 14px 18px 16px;
+    border-left: 5px solid var(--c); cursor: pointer;
+  }
+  .person.dead { opacity: .55; }
+  .person.focus { box-shadow: 0 0 0 2px var(--c); }
+  .who { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .who .name { font: 600 20px/1.2 var(--serif); }
+  .who .traits { color: var(--moss); font: italic 14px/1.3 var(--serif); }
+  .doing { margin: 8px 0 2px; font: 16px/1.4 var(--serif); }
+  .why { color: var(--moss); font-size: 13px; }
+  .said { margin: 6px 0 0; font: italic 15px/1.4 var(--serif); }
+
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; margin-top: 12px; }
+  .meter { display: grid; grid-template-columns: 7.5em 1fr 2.2em; align-items: center; gap: 8px; font-size: 13px; }
+  .meter .track { height: 6px; border-radius: 3px; background: #d6ded5; overflow: hidden; }
+  .meter .fill { height: 100%; border-radius: 3px; background: var(--forest); }
+  .meter.need .fill { background: #b5643c; }
+  .meter .v { text-align: right; color: var(--moss); font-variant-numeric: tabular-nums; }
+  .group-title { font-size: 12px; color: var(--moss); margin: 0 0 4px; }
+
+  .facts { margin-top: 12px; font-size: 13px; display: grid; gap: 3px; }
+  .facts span { color: var(--moss); }
+  .mindful { margin-top: 10px; font: 14px/1.45 var(--serif); }
+  .mindful p { margin: 2px 0; }
+  .mindful .label { font: 12px var(--sans); color: var(--moss); margin-top: 8px; }
+  .opts { margin-top: 10px; font-size: 12px; display: grid; gap: 2px; }
+  .opts div { display: grid; grid-template-columns: 1fr 3em; gap: 8px; }
+  .opts .p { text-align: right; color: var(--moss); font-variant-numeric: tabular-nums; }
+  .opts .chosen { font-weight: 600; }
+
+  .people.crowd { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; align-content: start; }
+  .people.crowd .person { padding: 8px 12px 10px; border-left-width: 4px; }
+  .people.crowd .person.focus { grid-column: 1 / -1; padding: 14px 18px 16px; }
+  .people.crowd .who .name { font-size: 16px; }
+  .people.crowd .who .traits { font-size: 12px; }
+  .people.crowd .doing { margin: 4px 0 0; font-size: 14px; }
+  .chart { display: block; width: 100%; height: auto; background: #e9eee7; border-radius: 6px; }
+  .legend { font-size: 12px; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-variant-numeric: tabular-nums; }
+  .empty { max-width: 46ch; margin: 18vh auto; text-align: center; font: 17px/1.5 var(--serif); }
+
+  @media (max-width: 920px) {
+    main { grid-template-columns: 1fr; padding: 14px; }
+    .cols { grid-template-columns: 1fr; }
+  }
+  /* U9: zoom and pan, links, search, loading */
+  .mapwrap svg.map { cursor: grab; touch-action: none; } .mapwrap svg.map.drag { cursor: grabbing; }
+  .zoom { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+  .zoom button { border: 1px solid #b8c5b7; background: rgba(255,255,255,.9); border-radius: 6px; min-width: 30px; padding: 3px 8px; cursor: pointer; }
+  .zoom button[aria-pressed="true"] { background: var(--pine); color: var(--paper); }
+  .maphint { position: absolute; left: 8px; top: 8px; font-size: 12px; color: var(--pine); background: rgba(242,245,240,.85);
+             padding: 2px 8px; border-radius: 6px; pointer-events: none; }
+  .maphint:empty { display: none; }
+  .links a { color: var(--forest); margin-left: 10px; font-size: 14px; }
+  .finder { display: flex; gap: 8px; align-items: center; position: sticky; top: 0; z-index: 2; background: var(--lichen); padding: 0 0 8px; }
+  .finder input { flex: 1; border: 1px solid #b8c5b7; border-radius: 8px; padding: 7px 10px; background: #fff; }
+  .finder small { color: var(--moss); white-space: nowrap; }
+  .loading { padding: 80px 24px; text-align: center; color: var(--moss); font: 17px/1.5 var(--serif); grid-column: 1 / -1; }
+  .loading i { display: block; width: 200px; height: 4px; margin: 14px auto; border-radius: 2px; background: linear-gradient(90deg, var(--forest) 30%, #c9d4c8 30%);
+               background-size: 200% 100%; animation: slide 1.2s linear infinite; }
+  @keyframes slide { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .loading i { animation: none; }
+    .nightfall, svg.map * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1 id="title">civsim replay</h1>
+  <div class="clock" id="clock"></div>
+  <div class="controls" role="group" aria-label="Playback">
+    <button id="prev" title="Previous turn (←)">◀</button>
+    <button id="play" aria-pressed="false" title="Play or pause (space)">Play</button>
+    <button id="next" title="Next turn (→)">▶</button>
+    <input id="scrub" type="range" min="0" value="0" aria-label="Turn">
+    <button id="speed" class="speed" title="Playback speed">1×</button>
+  </div>
+  <span class="links" id="links" hidden><a href="/3d" id="link3d">3D view</a><a href="/paper" id="linkPaper">The paper</a></span>
+  <div class="load"><span id="openlink"><label for="file">Open another replay</label><input id="file" type="file" accept=".json"></span> <span id="livestat" aria-live="polite"></span> <span id="loaderr" role="alert"></span></div>
+</header>
+<main id="app"><div class="loading">Loading the world…<i></i></div></main>
+
+<script>
+const EMBEDDED = /*__REPLAY__*/null;
+
+const TERRAIN = { grass: "#a9c389", forest: "#3e6a4b", water: "#5f8fb4", rock: "#9a968d",
+  ocean: "#3f6f98", "open sea": "#2d587f", lake: "#4a86b4", waterfall: "#cfe6f2", "alpine meadow": "#a9c08b", tundra: "#b3b29a", glacier: "#edf2f6", taiga: "#3c6450", desert: "#e0c38a", "hot springs": "#9cc8c2", river: "#5f8fb4", ford: "#8fb3c9", beach: "#e3d3a4", scrub: "#c9c08a", "old forest": "#2c4f37",
+  marsh: "#7f9a7a", hills: "#a39a83", "copper hills": "#b0896a", peaks: "#d8d6d0", "island grove": "#7fb069" };
+const TILE = 64;
+const HEX_SIZE = TILE / Math.sqrt(3);          // pointy-top hex whose width equals TILE
+let HEX = false;
+
+// Geometry: square tiles, or pointy-top hexes in odd-r layout (odd rows shifted half a tile).
+function center(x, y) {
+  if (!HEX) return [x * TILE + TILE / 2, y * TILE + TILE / 2];
+  return [TILE * (x + 0.5 * (y & 1)) + TILE / 2, HEX_SIZE * (1.5 * y + 1)];
+}
+function mapSize() {
+  const W = R.meta.map[0].length, H = R.meta.map.length;
+  return HEX ? [TILE * (W + 0.5), HEX_SIZE * (1.5 * (H - 1) + 2)] : [W * TILE, H * TILE];
+}
+function tileShape(x, y, fill) {
+  if (!HEX) return `<rect x="${x * TILE}" y="${y * TILE}" width="${TILE}" height="${TILE}" fill="${fill}" stroke="rgba(31,45,38,.12)"/>`;
+  const [cx, cy] = center(x, y);
+  const pts = [30, 90, 150, 210, 270, 330].map((a) => {
+    const r = (a * Math.PI) / 180;
+    return `${(cx + HEX_SIZE * Math.cos(r)).toFixed(1)},${(cy + HEX_SIZE * Math.sin(r)).toFixed(1)}`;
+  });
+  return `<polygon points="${pts.join(" ")}" fill="${fill}" stroke="rgba(31,45,38,.18)" stroke-width="1.5"/>`;
+}
+// Top-left of the 64x64 box that glyphs and buildings are drawn in, centred on the tile.
+function box(x, y) { const [cx, cy] = center(x, y); return [cx - TILE / 2, cy - TILE / 2]; }
+const SPEEDS = [1, 2, 4, 8];
+const DRIVE_WORDS = { hunger: "hunger", rest: "tiredness", safety: "unwell", curiosity: "curiosity", social: "loneliness", ambition: "ambition", kin: "wish for a family" };
+let R = null, frame = 0, playing = false, speedIx = 0, timer = null, focus = null;
+let tiles = [];   // reconstructed tile state per frame
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const qty = (d) => Object.entries(d || {}).map(([k, v]) => `${v} ${k.replace("_", " ")}`).join(", ") || "nothing";
+
+// R1: a frame leaves out the slow-changing layers and the minds that didn't change since the frame before;
+// they're carried forward here as frames arrive (the same objects, so it costs no memory).
+const SLOW_LAYERS = ["designs", "artworks", "roads", "sites", "settlements", "place_names", "landwork", "heirlooms",
+                     "paintings", "ruins", "wards", "rituals", "rituals_done", "awake", "books", "libraries", "summits", "tech"];
+function fillForward(f, prev) {
+  if (!prev || !f) return f;
+  for (const k of SLOW_LAYERS) if (!(k in f) && k in prev) f[k] = prev[k];
+  if (prev.minds) {                               // a mind comes key by key, only the parts that moved
+    f.minds = f.minds || {};
+    for (const pid in prev.minds) {
+      if (!f.people || !(pid in f.people)) continue;
+      f.minds[pid] = pid in f.minds ? { ...prev.minds[pid], ...f.minds[pid] } : prev.minds[pid];
+    }
+  }
+  return f;
+}
+function load(replay) {
+  R = replay;
+  for (let i = 1; i < R.frames.length; i++) fillForward(R.frames[i], R.frames[i - 1]);
+  HEX = R.meta.grid === "hex";
+  // Rebuild full tile state for each frame from the per-turn diffs.
+  let cur = structuredClone(R.initial.tiles);
+  tiles = R.frames.map((f) => { cur = { ...cur, ...f.tiles }; return cur; });
+  $("title").textContent = `${R.meta.name}, seed ${R.meta.seed}`;
+  $("scrub").max = R.frames.length - 1;
+  layout();
+  if (R.frames.length) show(0);
+}
+
+function layout() {
+  $("app").innerHTML = `
+    <section class="world">
+      <div class="mapwrap"><svg class="map" id="map" viewBox="0 0 ${mapSize()[0].toFixed(0)} ${mapSize()[1].toFixed(0)}" role="img" aria-label="World map"></svg>
+        <div class="zoom"><button id="zin" title="Zoom in (+)">+</button><button id="zout" title="Zoom out (−)">−</button><button id="zfit" title="The whole world (0)">Whole</button><button id="zfollow" aria-pressed="false" title="Keep the person you follow in view">Follow</button></div>
+        <div class="maphint" id="maphint"></div>
+        <div class="nightfall" id="nightfall"></div></div>
+      ${R.series ? `<section class="story"><h2>The society over time</h2><div id="charts"></div></section>` : ""}
+      ${R.history ? `<section class="story"><h2>The whole run</h2><div id="history"></div></section>` : ""}
+      <section class="story" aria-live="polite"><h2 id="story-title">This turn</h2><ul id="story"></ul></section>
+    </section>
+    <section class="peoplecol"><div class="finder"><input id="find" type="search" placeholder="Find someone: a name, a trait, what they're doing" aria-label="Find someone"><small id="findn"></small></div>
+    <section class="people" id="people"></section></section>`;
+  $("find").oninput = () => show(frame);
+  setupMap();
+  $("people").addEventListener("click", (e) => {
+    const card = e.target.closest(".person");
+    if (card) { focus = focus === card.dataset.id ? null : card.dataset.id; if (focus) centreOn(focus); show(frame); }
+  });
+  $("people").addEventListener("keydown", (e) => {
+    const card = e.target.closest(".person");
+    if (card && e.key === "Enter") { focus = focus === card.dataset.id ? null : card.dataset.id; show(frame); }
+  });
+}
+
+// ------------------------------------------------------------------ charts (worlds with families)
+
+const GENE_COLORS = { curiosity: "#4b7699", social: "#b5643c", ambition: "#7a5a3a", kin: "#a03c6e", metabolism: "#3e6a4b", vision: "#8d9691" };
+const GENE_RANGE = { vision: [1, 3], metabolism: [0.6, 1.6] };
+function line(values, lo, hi, w, h, color, width = 2) {
+  const n = values.length, pts = [];
+  values.forEach((v, i) => { if (v != null) pts.push(`${(i / Math.max(1, n - 1) * w).toFixed(1)},${(h - (v - lo) / (hi - lo || 1) * h).toFixed(1)}`); });
+  return `<polyline points="${pts.join(" ")}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round"/>`;
+}
+function drawCharts(i) {
+  if (!R.series) return;
+  const S = R.series, w = 500, h = 90, x = (i / Math.max(1, S.pop.length - 1) * w).toFixed(1);
+  if (S.pop.length < 3) {                          // U9: say why the charts are empty
+    $("charts").innerHTML = `<p class="group-title">People alive: <b>${S.pop[i] ?? "?"}</b>. The charts fill in as the run goes on.</p>`;
+    return;
+  }
+  const maxPop = Math.max(...S.pop, 1);
+  const marker = `<line x1="${x}" x2="${x}" y1="0" y2="${h}" stroke="#1f2d26" stroke-width="1" stroke-dasharray="3 3"/>`;
+  const genes = Object.keys(S.genes).map((g) => {
+    const [lo, hi] = GENE_RANGE[g] || [0.4, 2.5];
+    return line(S.genes[g], lo, hi, w, h, GENE_COLORS[g], 1.8);
+  }).join("");
+  const legend = Object.keys(S.genes).map((g) => `<span style="color:${GENE_COLORS[g]}">${g} ${S.genes[g][i] ?? ""}</span>`).join(" ");
+  $("charts").innerHTML = `
+    <p class="group-title">People alive: <b>${S.pop[i]}</b> (peak ${maxPop}). Average generation ${S.generation[i]}, recipes known per person ${S.known[i]}.</p>
+    <svg viewBox="0 0 ${w} ${h}" class="chart" role="img" aria-label="Population over time">${line(S.pop, 0, maxPop, w, h, "#1f2d26", 2.2)}${marker}</svg>
+    <p class="group-title" style="margin-top:10px">Average genes of the living (each scaled to its own range)</p>
+    <svg viewBox="0 0 ${w} ${h}" class="chart" role="img" aria-label="Average genes over time">${genes}${marker}</svg>
+    <p class="legend">${legend}</p>`;
+}
+
+// ------------------------------------------------------------------ time of day
+
+function timeOfDay(turn) {
+  const L = R.meta.day_length, h = turn % L;
+  const day = Math.floor(turn / L) + 1;
+  const phase = h / L;  // 0 dawn .. 1 night
+  const word = phase < 0.15 ? "dawn" : phase < 0.6 ? "day" : phase < 0.85 ? "evening" : "night";
+  // darkness: 0 at midday, rising through evening, deepest just before the day turns
+  const dark = phase < 0.15 ? 0.35 * (1 - phase / 0.15) : phase < 0.6 ? 0 : Math.min(0.62, (phase - 0.6) / 0.4 * 0.62);
+  return { day, word, dark };
+}
+
+// ------------------------------------------------------------------ map
+
+const glyph = {
+  berries: (x, y, n) => dots(x, y, n, "#b8324a", 3.2),
+  wood: (x, y, n) => trees(x, y, n),
+  stone: (x, y, n) => dots(x, y, n, "#5d5a54", 3.6, "square"),
+  fish: (x, y, n) => fishes(x, y, n),
+};
+function dots(x, y, n, color, r, shape) {
+  let s = "";
+  for (let i = 0; i < Math.min(n, 6); i++) {
+    const cx = x + 10 + (i % 3) * 9, cy = y + TILE - 12 - Math.floor(i / 3) * 9;
+    s += shape === "square" ? `<rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" rx="1" fill="${color}"/>`
+                            : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/>`;
+  }
+  return s;
+}
+function trees(x, y, n) {
+  let s = "";
+  for (let i = 0; i < Math.min(n, 6); i++) {
+    const cx = x + 12 + (i % 3) * 18, cy = y + 16 + Math.floor(i / 3) * 18;
+    s += `<path d="M${cx} ${cy - 7} l6 11 h-12z" fill="#24452f"/>`;
+  }
+  return s;
+}
+function fishes(x, y, n) {
+  let s = "";
+  for (let i = 0; i < Math.min(n, 5); i++) {
+    const cx = x + 14 + (i % 3) * 16, cy = y + 20 + Math.floor(i / 3) * 16;
+    s += `<path d="M${cx - 6} ${cy} q6 -5 12 0 q-6 5 -12 0z M${cx + 6} ${cy} l4 -3 v6z" fill="#dce9f3" opacity=".9"/>`;
+  }
+  return s;
+}
+const BUILDING = {
+  hut: (x, y) => `<path d="M${x + 14} ${y + 34} l18 -16 l18 16 v20 h-36z" fill="#7a5a3a" stroke="#3b2a1a" stroke-width="2"/><rect x="${x + 28}" y="${y + 42}" width="8" height="12" fill="#3b2a1a"/>`,
+  fire: (x, y) => `<path d="M${x + 32} ${y + 18} c10 10 10 18 0 26 c-10 -8 -10 -16 0 -26z" fill="#e8863a"/><path d="M${x + 32} ${y + 30} c4 4 4 8 0 12 c-4 -4 -4 -8 0 -12z" fill="#f6d36b"/><path d="M${x + 22} ${y + 48} h20" stroke="#4b3423" stroke-width="4" stroke-linecap="round"/>`,
+  farm: (x, y) => [0, 1, 2, 3].map((i) => `<path d="M${x + 10} ${y + 16 + i * 10} h44" stroke="#6b5a2e" stroke-width="3" stroke-linecap="round"/>`).join(""),
+  storehouse: (x, y) => `<rect x="${x + 14}" y="${y + 22}" width="36" height="28" fill="#8b6b45" stroke="#3b2a1a" stroke-width="2"/><path d="M${x + 14} ${y + 36} h36 M${x + 32} ${y + 22} v28" stroke="#3b2a1a" stroke-width="2"/>`,
+  market: (x, y) => `<path d="M${x + 12} ${y + 30} l20 -14 l20 14z" fill="#c2563a"/><path d="M${x + 16} ${y + 30} v20 M${x + 48} ${y + 30} v20" stroke="#4b3423" stroke-width="3"/><rect x="${x + 16}" y="${y + 40}" width="32" height="6" fill="#8b6b45"/>`,
+};
+
+// U9: the map zooms (wheel, pinch-free buttons) and pans (drag). Big worlds draw the land once as an image and add
+// tiles, resources and animals only when zoomed in far enough to see them; people stay visible at every zoom.
+const VIEW = { x: 0, y: 0, w: 0, h: 0, follow: false, land: null, drag: null };
+const BIG_TILES = 6000, DETAIL_TILES = 2600;
+function landImage() {                            // the terrain at 2 px a tile (odd rows a pixel over: hex rows)
+  const rows = R.meta.map, H = rows.length, W = rows[0].length, c = document.createElement("canvas");
+  c.width = 2 * W + 1; c.height = H;
+  const g = c.getContext("2d"), img = g.createImageData(c.width, H), rgb = {};
+  for (const [sym, name] of Object.entries(R.meta.terrain)) {
+    const hexc = (TERRAIN[name] || "#999999").replace("#", "");
+    rgb[sym] = [0, 2, 4].map((k) => parseInt(hexc.slice(k, k + 2), 16));
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const col = rgb[rows[y][x]] || [150, 150, 150], o = HEX && (y & 1) ? 1 : 0;
+    for (const dx of [0, 1]) { const k = (y * c.width + 2 * x + dx + o) * 4; img.data.set([...col, 255], k); }
+  }
+  g.putImageData(img, 0, 0);
+  return c.toDataURL();
+}
+function setupMap() {
+  const [mw, mh] = mapSize(), big = R.meta.map.length * R.meta.map[0].length > BIG_TILES;
+  VIEW.land = big ? landImage() : null;
+  Object.assign(VIEW, { x: 0, y: 0, w: mw, h: mh, wantCentre: big });   // big: start where the people are
+  const svg = $("map");
+  const toMap = (e) => { const r = svg.getBoundingClientRect(); return [VIEW.x + (e.clientX - r.left) / r.width * VIEW.w, VIEW.y + (e.clientY - r.top) / r.height * VIEW.h]; };
+  svg.addEventListener("wheel", (e) => { e.preventDefault(); const [mx, my] = toMap(e); zoomBy(e.deltaY > 0 ? 1.25 : 0.8, mx, my); }, { passive: false });
+  svg.addEventListener("pointerdown", (e) => { if (e.target.closest("g[data-id]")) return; VIEW.drag = [e.clientX, e.clientY, VIEW.x, VIEW.y, false]; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener("pointermove", (e) => {
+    if (!VIEW.drag) return;
+    const r = svg.getBoundingClientRect(), [sx, sy, vx, vy] = VIEW.drag;
+    if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 3) { VIEW.drag[4] = true; svg.classList.add("drag"); VIEW.follow = false; }
+    VIEW.x = vx - (e.clientX - sx) / r.width * VIEW.w; VIEW.y = vy - (e.clientY - sy) / r.height * VIEW.h; clampView(); applyView();
+  });
+  const end = () => { if (VIEW.drag?.[4]) show(frame); VIEW.drag = null; svg.classList.remove("drag"); };
+  svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end);
+  svg.addEventListener("dblclick", (e) => { const [mx, my] = toMap(e); zoomBy(0.5, mx, my); });
+  $("zin").onclick = () => zoomBy(0.6); $("zout").onclick = () => zoomBy(1.6);
+  $("zfit").onclick = () => { Object.assign(VIEW, { x: 0, y: 0, w: mw, h: mh, follow: false }); applyView(); show(frame); };
+  $("zfollow").onclick = () => { VIEW.follow = !VIEW.follow && !!focus; if (VIEW.follow) centreOn(focus); show(frame); };
+  applyView();
+}
+function clampView() {
+  const [mw, mh] = mapSize();
+  VIEW.w = Math.min(mw, Math.max(TILE * 6, VIEW.w)); VIEW.h = VIEW.w * mh / mw;
+  VIEW.x = Math.max(0, Math.min(mw - VIEW.w, VIEW.x)); VIEW.y = Math.max(0, Math.min(mh - VIEW.h, VIEW.y));
+}
+function applyView() { $("map").setAttribute("viewBox", `${VIEW.x.toFixed(1)} ${VIEW.y.toFixed(1)} ${VIEW.w.toFixed(1)} ${VIEW.h.toFixed(1)}`); }
+function zoomTo(cx, cy, w) { const [mw, mh] = mapSize(); VIEW.w = w; VIEW.h = w * mh / mw; VIEW.x = cx - VIEW.w / 2; VIEW.y = cy - VIEW.h / 2; clampView(); applyView(); }
+function zoomBy(k, mx, my) {
+  mx ??= VIEW.x + VIEW.w / 2; my ??= VIEW.y + VIEW.h / 2;
+  const fx = (mx - VIEW.x) / VIEW.w, fy = (my - VIEW.y) / VIEW.h, [mw, mh] = mapSize();
+  VIEW.w = Math.min(mw, Math.max(TILE * 6, VIEW.w * k)); VIEW.h = VIEW.w * mh / mw;
+  VIEW.x = mx - fx * VIEW.w; VIEW.y = my - fy * VIEW.h; clampView(); applyView(); show(frame);
+}
+function centreOn(id) {
+  const p = R.frames[frame]?.people?.[id]; if (!p) return;
+  const [cx, cy] = center(p.pos[0], p.pos[1]);
+  zoomTo(cx, cy, Math.min(VIEW.w, TILE * 30));
+}
+const inView = (cx, cy, pad = TILE) => cx > VIEW.x - pad && cx < VIEW.x + VIEW.w + pad && cy > VIEW.y - pad && cy < VIEW.y + VIEW.h + pad;
+document.addEventListener("keydown", (e) => {
+  if (!R || e.target.tagName === "INPUT" || !$("map")) return;
+  if (e.key === "+" || e.key === "=") zoomBy(0.6);
+  else if (e.key === "-" || e.key === "_") zoomBy(1.6);
+  else if (e.key === "0") $("zfit").click();
+});
+
+function drawMap(f, i) {
+  const t = timeOfDay(f.turn);
+  const rows = R.meta.map, H = rows.length, W = rows[0].length;
+  if (VIEW.follow && focus && f.people[focus]) { const [cx, cy] = center(...f.people[focus].pos); zoomTo(cx, cy, VIEW.w); }
+  const living = Object.values(f.people || {});
+  if (VIEW.wantCentre && living.length) {          // the first time there are people: go to the biggest crowd
+    const ps = living.map((p) => center(p.pos[0], p.pos[1])), near = TILE * 20;
+    const best = ps.map((a) => [ps.filter((b) => Math.abs(a[0] - b[0]) < near && Math.abs(a[1] - b[1]) < near).length, a])
+      .sort((a, b) => b[0] - a[0])[0][1];
+    const group = ps.filter((b) => Math.abs(best[0] - b[0]) < near && Math.abs(best[1] - b[1]) < near);
+    const cx = group.reduce((a, p) => a + p[0], 0) / group.length, cy = group.reduce((a, p) => a + p[1], 0) / group.length;
+    VIEW.wantCentre = false; zoomTo(cx, cy, TILE * 48);
+  }
+  const svgW = $("map").getBoundingClientRect().width || 500, u = VIEW.w / svgW;      // map units per screen pixel
+  const ks = Math.max(1, u / 1.6);                // markers grow when zoomed out so they stay visible
+  const [mw, mh] = mapSize();
+  const r0 = Math.max(0, Math.floor(VIEW.y / (HEX ? HEX_SIZE * 1.5 : TILE)) - 1), r1 = Math.min(H - 1, Math.ceil((VIEW.y + VIEW.h) / (HEX ? HEX_SIZE * 1.5 : TILE)) + 1);
+  const c0 = Math.max(0, Math.floor(VIEW.x / TILE) - 1), c1 = Math.min(W - 1, Math.ceil((VIEW.x + VIEW.w) / TILE) + 1);
+  const detail = (r1 - r0 + 1) * (c1 - c0 + 1) <= DETAIL_TILES;
+  let s = VIEW.land ? `<image href="${VIEW.land}" x="0" y="0" width="${mw}" height="${mh}" preserveAspectRatio="none" style="image-rendering:pixelated"/>` : "";
+  if (!VIEW.land || detail) for (let y = r0; y <= r1; y++) for (let x = c0; x <= c1; x++) {
+    const terr = R.meta.terrain[rows[y][x]];
+    s += tileShape(x, y, TERRAIN[terr] || "#999");
+    const tl = tiles[i][`${x},${y}`] || { r: R.meta.terrain_resources?.[rows[y][x]] || {} };   // W5: untouched tiles may be left out
+    const [bx0, by0] = box(x, y);
+    for (const [res, n] of Object.entries(tl.r || {})) if (glyph[res] && n > 0) s += glyph[res](bx0, by0, n);
+  }
+  $("maphint").textContent = VIEW.land && !detail ? "Zoom in for tiles and animals · drag to move" : "";
+  for (const [type, bx, by, owner] of f.buildings) {
+    const [ox0, oy0] = box(bx, by), [ocx, ocy] = center(bx, by);
+    if (!inView(ocx, ocy)) continue;
+    if (!detail) { s += `<rect x="${ocx - 5 * ks}" y="${ocy - 5 * ks}" width="${10 * ks}" height="${10 * ks}" fill="#7a5a3a" stroke="#fff" stroke-width="${ks}"><title>${esc(type)}</title></rect>`; continue; }
+    s += (BUILDING[type] || BUILDING.storehouse)(ox0, oy0);
+    s += `<circle cx="${ocx + 20}" cy="${ocy - 18}" r="4" fill="${R.people[owner]?.color || "#555"}"><title>${esc(type)} built by ${esc(R.people[owner]?.name)}</title></circle>`;
+  }
+  // animals: a small marked dot each; predators outlined in red
+  const ANIMAL = { deer: ["#8a5a2b", "d"], rabbit: ["#b9a68a", "r"], boar: ["#4a3a2a", "b"], wolf: ["#5c6670", "w"] };
+  const animalCount = {};
+  for (const [sp, ax, ay] of (detail ? f.animals || [] : [])) {
+    const key = `${ax},${ay}`, k = (animalCount[key] = (animalCount[key] || 0) + 1) - 1;
+    const [acx, acy] = center(ax, ay), [col, ch] = ANIMAL[sp] || ["#777", sp[0]];
+    const dx = -18 + (k % 3) * 12, dy = 14 + Math.floor(k / 3) * 10;
+    s += `<g><title>${esc(sp)}</title><circle cx="${acx + dx}" cy="${acy + dy}" r="5.5" fill="${col}" stroke="${sp === "wolf" ? "#c0392b" : "#fff"}" stroke-width="1.5"/>`
+      + `<text x="${acx + dx}" y="${acy + dy + 2.5}" font-size="7" text-anchor="middle" fill="#fff">${ch}</text></g>`;
+  }
+  // trails: where each person was over the last few turns
+  for (const id of (R.meta.families ? [] : Object.keys(R.people))) {
+    const pts = [];
+    for (let k = Math.max(0, i - 6); k <= i; k++) {
+      const p = R.frames[k].people[id];
+      if (p) pts.push(center(p.pos[0], p.pos[1]).map((v) => v.toFixed(1)).join(","));
+    }
+    if (pts.length > 1) s += `<polyline points="${pts.join(" ")}" fill="none" stroke="${R.people[id]?.color || "#888"}" stroke-width="3" stroke-opacity=".45" stroke-linejoin="round"/>`;
+  }
+  // night falls over the land but people stay visible
+  s += `<rect x="${VIEW.x}" y="${VIEW.y}" width="${VIEW.w}" height="${VIEW.h}" fill="#17202f" opacity="${t.dark}"/>`;
+  const byTile = {};
+  for (const [id, p] of Object.entries(f.people)) (byTile[p.pos.join(",")] ||= []).push(id);
+  for (const ids of Object.values(byTile)) ids.forEach((id, k) => {
+    const p = f.people[id], P = R.people[id] || { color: "#888", name: id };   // live: newborns arrive before their entry
+    const ox = ids.length > 1 ? (k - (ids.length - 1) / 2) * 20 * ks : 0;
+    const [pcx, pcy] = center(p.pos[0], p.pos[1]);
+    const cx = pcx + ox, cy = pcy;
+    if (!inView(cx, cy, TILE * ks)) return;
+    const ring = focus === id ? `<circle cx="${cx}" cy="${cy}" r="${19 * ks}" fill="none" stroke="#fff" stroke-width="${3 * ks}"/>` : "";
+    s += `${ring}<g opacity="${p.alive ? 1 : .35}" style="cursor:pointer" data-id="${id}"><circle cx="${cx}" cy="${cy}" r="${14 * ks}" fill="${P.color}" stroke="#fff" stroke-width="${2.5 * ks}"/>`
+      + `<text x="${cx}" y="${cy + 5 * ks}" text-anchor="middle" font-size="${14 * ks}" font-weight="700" fill="#fff" font-family="var(--sans)">${esc(P.name[0])}</text><title>${esc(P.name)}</title></g>`;
+  });
+  $("map").innerHTML = s;
+  $("map").querySelectorAll("g[data-id]").forEach((g) => g.addEventListener("click", () => {
+    focus = focus === g.dataset.id ? null : g.dataset.id; show(frame);
+    document.getElementById(`card-${g.dataset.id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }));
+  const slept = !R.meta.families && i > 0 && Object.values(f.minds).some((m) => m.days > (R.frames[i - 1].minds[Object.keys(f.minds)[0]]?.days ?? m.days));
+  $("nightfall").textContent = slept ? `Night falls on day ${t.day - 1}. Everyone sleeps, and the day's memories settle into what they keep.` : "";
+  $("nightfall").classList.toggle("show", slept);
+}
+
+// ------------------------------------------------------------------ people
+
+function sentence(name, a) {
+  if (!a) return `${name} is gone.`;
+  const p = a.params || {};
+  const other = (id) => R.people[id]?.name || id;
+  switch (a.type) {
+    case "move": return `${name} walks ${{ n: "north", s: "south", e: "east", w: "west", ne: "north-east", nw: "north-west", se: "south-east", sw: "south-west" }[p.dir] || p.dir}.`;
+    case "gather": return `${name} gathers ${p.resource}.`;
+    case "eat": return `${name} eats ${p.item}.`;
+    case "craft": return `${name} crafts a ${p.item.replace("_", " ")}.`;
+    case "build": return `${name} builds a ${p.type}.`;
+    case "rest": return `${name} rests.`;
+    case "start_family": return `${name} asks ${other(p.with)} to start a family.`;
+    case "wait": return `${name} waits.`;
+    case "talk":
+      if (p.topic) return `${name} shows ${other(p.to)} how to make a ${p.topic.replace("_", " ")}.`;
+      if (p.share) return `${name} tells ${other(p.to)} where to find ${p.share.resource}.`;
+      return `${name} talks with ${other(p.to)}.`;
+    case "offer_trade": return `${name} offers ${other(p.to)} ${qty(p.give)} for ${qty(p.want)}.`;
+    case "respond_trade": return `${name} ${p.accept ? "accepts" : "turns down"} a trade.`;
+    default: return `${name}: ${a.type}.`;
+  }
+}
+
+function meter(label, v, need, shown) {
+  const pct = Math.round(Math.max(0, Math.min(1, v)) * 100);
+  return `<div class="meter${need ? " need" : ""}"><span>${label}</span><div class="track"><div class="fill" style="width:${pct}%"></div></div><span class="v">${shown ?? pct}</span></div>`;
+}
+
+function drawPeople(f) {
+  const all = Object.keys(f.people).sort((x, y) => ((R.people[x]?.generation ?? 0) - (R.people[y]?.generation ?? 0)) || x.localeCompare(y, undefined, { numeric: true }));
+  const q = ($("find")?.value || "").trim().toLowerCase();
+  const ids = !q ? all : all.filter((id) => {                // U9: find someone
+    const P = R.people[id] || {};
+    return `${P.name} ${(P.traits || []).join(" ")} ${sentence(P.name || id, f.actions[id])}`.toLowerCase().includes(q);
+  });
+  if ($("findn")) $("findn").textContent = q ? `${ids.length} of ${all.length}` : `${all.length} people`;
+  const crowd = all.length > 6;
+  $("people").classList.toggle("crowd", crowd);
+  $("people").innerHTML = ids.map((id) => {
+    const P = R.people[id], p = f.people[id], m = f.minds[id], a = f.actions[id];
+    const open = !crowd || focus === id;
+    const age = R.meta.families && p.born != null ? `, age ${f.turn - p.born}` : "";
+    const gen = R.meta.families ? `<span class="traits">generation ${P.generation}${age}</span>` : "";
+    let body = `<p class="doing">${esc(sentence(P.name, a))}</p>`;
+    if (open) {
+      const rel = m ? Object.entries(m.relations || {}).map(([o, t]) => `${R.people[o]?.name || o} ${t >= .75 ? "(trusted)" : t <= .3 ? "(distrusted)" : ""}`.trim()) : [];
+      const likes = m ? Object.entries(m.interests || {}).filter(([, v]) => v >= .3).map(([k]) => k) : [];
+      const mood = m ? (m.mood > .6 ? "good" : m.mood > .35 ? "okay" : "low") : "";
+      const parents = (P.parents || []).map((x) => R.people[x]?.name || x).join(" and ");
+      const opts = m?.options ? `<div class="opts">${Object.entries(m.options).map(([k, v]) =>
+        `<div class="${k === m.chosen ? "chosen" : ""}"><span>${esc(k.replaceAll("_", " "))}</span><span class="p">${Math.round(v * 100)}%</span></div>`).join("")}</div>` : "";
+      body += `
+      ${a?.reason ? `<div class="why">${esc(a.reason)}</div>` : ""}
+      ${a?.message ? `<p class="said">“${esc(a.message)}”</p>` : ""}
+      <div class="cols">
+        <div>
+          <p class="group-title">Body</p>
+          ${meter("Fullness", p.satiety / (R.meta.body?.max_satiety ?? 10), false, p.satiety)}${meter("Energy", p.energy / (R.meta.body?.max_energy ?? 10), false, p.energy)}${meter("Health", p.health / (R.meta.body?.max_health ?? 5), false, p.health)}
+        </div>
+        <div>
+          <p class="group-title">Feelings, with ${mood} mood</p>
+          ${m ? Object.entries(DRIVE_WORDS).filter(([d]) => d !== "safety" && m.drives[d] != null && (d !== "kin" || R.meta.families)).map(([d, w]) => meter(w[0].toUpperCase() + w.slice(1), m.drives[d], true)).join("") : ""}
+        </div>
+      </div>
+      <div class="facts">
+        <div><span>Carrying</span> ${esc(qty(p.inventory))} <span>(${Object.values(p.inventory).reduce((a, b) => a + b, 0)}/${p.capacity ?? 20})</span></div>
+        <div><span>Can make</span> ${esc(p.known_recipes.map((r) => r.replace("_", " ")).join(", ") || "nothing yet")}</div>
+        ${parents ? `<div><span>Child of</span> ${esc(parents)}</div>` : ""}
+        ${m?.goal ? `<div><span>Working toward</span> a ${esc(m.goal.replace("_", " "))}</div>` : ""}
+        ${m?.plan ? `<div><span>Plan</span> ${esc(m.plan)}${m.step ? ` <span>(now: ${esc(m.step)})</span>` : ""}</div>` : ""}
+        ${m?.thought ? `<div><span>Thinking</span> “${esc(m.thought)}”</div>` : ""}
+        ${m?.intention ? `<div><span>Resolved</span> ${esc(m.intention)}</div>` : ""}
+        ${likes.length ? `<div><span>Has come to enjoy</span> ${esc(likes.join(", "))}</div>` : ""}
+        ${rel.length ? `<div><span>Has met</span> ${esc(rel.join(", "))}</div>` : ""}
+      </div>
+      ${m?.journal ? `<div class="mindful"><div class="label">Journal, night ${m.journal.day}</div><p>${esc(m.journal.text)}</p></div>` : ""}
+      ${m?.beliefs?.length && (focus === id || !crowd) ? `<div class="mindful"><div class="label">Believes</div>${m.beliefs.map((b) => `<p>${esc(b)}</p>`).join("")}</div>` : ""}
+      ${m?.promises?.length ? `<div class="facts">${m.promises.map((p) => `<div><span>Promise</span> ${esc(R.people[p.by]?.name || p.by)} to ${esc(R.people[p.to]?.name || p.to)}: “${esc(p.text)}”</div>`).join("")}</div>` : ""}
+      ${m?.recalled?.length ? `<div class="mindful"><div class="label">On their mind</div>${m.recalled.map((t) => `<p>${esc(t)}</p>`).join("")}</div>` : ""}
+      ${focus === id && m?.top?.length ? `<div class="mindful"><div class="label">What they keep (after ${m.days} nights)</div>${m.top.map((t) => `<p>${esc(t)}</p>`).join("")}</div>` : ""}
+      ${opts}`;
+    }
+    return `<article class="person${focus === id ? " focus" : ""}" id="card-${id}" style="--c:${P.color}" tabindex="0" data-id="${id}">
+      <div class="who"><span class="name">${esc(P.name)}</span><span class="traits">${esc(P.traits.join(", "))}</span>${gen}</div>${body}</article>`;
+  }).join("") || `<p class="empty">${q ? "Nobody matches that." : "Nobody is left alive."}</p>`;
+}
+
+function drawStory(f) {
+  const items = f.events.map((e) => `<li style="--c:${R.people[e.who]?.color || "var(--slate)"}">${esc(e.text)}</li>`);
+  $("story").innerHTML = items.length ? items.join("") : `<li class="quiet">A quiet turn. People are walking and resting.</li>`;
+  $("story-title").textContent = `Turn ${f.turn + 1}`;
+}
+
+function show(i) {
+  frame = Math.max(0, Math.min(R.frames.length - 1, i));
+  const f = R.frames[frame], t = timeOfDay(f.turn);
+  $("scrub").value = frame;
+  $("clock").innerHTML = `<b>Day ${t.day}</b>, ${t.word} &nbsp; turn ${f.turn + 1} of ${R.meta.turns}`;
+  drawMap(f, frame);
+  drawCharts(frame);
+  drawPeople(f);
+  drawStory(f);
+}
+
+// ------------------------------------------------------------------ controls
+
+function setPlaying(on) {
+  playing = on;
+  $("play").setAttribute("aria-pressed", String(on));
+  $("play").textContent = on ? "Pause" : "Play";
+  clearInterval(timer);
+  if (on) timer = setInterval(() => {
+    if (frame >= R.frames.length - 1) return setPlaying(false);
+    show(frame + 1);
+  }, 900 / SPEEDS[speedIx]);
+}
+function togglePlay() { if (LIVE) control({ paused: !liveStatus?.paused }); else setPlaying(!playing); }
+const browse = (i) => { if (!LIVE) setPlaying(false); show(i); follow = frame >= R.frames.length - 1; };
+$("play").onclick = () => R && togglePlay();
+$("prev").onclick = () => R && browse(frame - 1);
+$("next").onclick = () => R && browse(frame + 1);
+$("scrub").oninput = (e) => R && browse(+e.target.value);
+$("speed").onclick = () => {
+  if (LIVE) {
+    if (liveStatus?.tick_auto) return control({ tick_seconds: 0 });          // auto -> max speed -> ... -> auto
+    const cur = liveStatus?.tick_seconds ?? 2, ix = TICKS.findIndex((t) => t > cur + 1e-9);
+    return control({ tick_seconds: ix < 0 ? "auto" : TICKS[ix] });
+  }
+  speedIx = (speedIx + 1) % SPEEDS.length; $("speed").textContent = `${SPEEDS[speedIx]}×`; if (playing) setPlaying(true);
+};
+document.addEventListener("keydown", (e) => {
+  if (!R || e.target.tagName === "INPUT") return;
+  if (e.key === " ") { e.preventDefault(); togglePlay(); }
+  if (e.key === "ArrowRight") browse(frame + 1);
+  if (e.key === "ArrowLeft") browse(frame - 1);
+  if (e.key === "End" && LIVE) browse(R.frames.length - 1);
+});
+$("file").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data.frames) throw new Error("not a replay");
+    setPlaying(false); focus = null; load(data);
+    $("loaderr").textContent = "";
+  } catch {
+    $("loaderr").textContent = "That file isn't a replay. Build one with python -m civsim.sim.replay your-run.jsonl -o replay.json";
+  }
+};
+
+// ------------------------------------------------------------------ live worlds (python -m civsim.sim.server)
+
+let LIVE = false, follow = true, liveStatus = null;
+const MAX_LIVE_FRAMES = 1500;
+const TICKS = [0, 0.25, 0.5, 1, 2, 5, 10, 30];
+const TOKEN = new URLSearchParams(location.search).get("token");
+
+async function control(cmd) {
+  try {
+    const r = await fetch("/control", { method: "POST", headers: { "Content-Type": "application/json", ...(TOKEN ? { "X-Token": TOKEN } : {}) }, body: JSON.stringify(cmd) });
+    if (!r.ok) throw new Error((await r.json()).error || r.status);
+    liveStatus = await r.json(); setLiveUI();
+  } catch (err) { $("loaderr").textContent = `Couldn't change the world: ${err.message}`; }
+}
+
+function setLiveUI() {
+  if (!liveStatus) return;
+  const s = liveStatus, paused = s.paused;
+  $("play").textContent = paused ? "Resume" : "Pause";
+  $("play").setAttribute("aria-pressed", String(!paused));
+  $("speed").textContent = s.tick_auto ? `auto (${s.last_tick_s ?? "?"} s)` : s.tick_seconds === 0 ? "max speed" : `${s.tick_seconds} s/turn`;
+  const bits = [paused ? (s.note || "paused") : "live", `${s.turns_per_minute} turns/min`, `${s.alive} alive`];
+  if (s.model_calls) bits.push(`${s.model_calls} model calls`);
+  if (s.thinking) bits.push(`${s.thinking} thinking`);
+  if (s.last_checkpoint) bits.push(`saved ${s.last_checkpoint.replace(/^turn-0*/, "turn ").replace(".ckpt", "")}`);
+  if (!follow) bits.push("viewing the past (End to catch up)");
+  $("livestat").textContent = bits.join(" · ");
+}
+
+function drawHistory() {
+  if (!R.history || !$("history")) return;
+  const P = R.history.points;
+  if (P.length < 2) { $("history").innerHTML = `<p class="quiet">History builds up as the world runs.</p>`; return; }
+  const w = 500, h = 80, maxAlive = Math.max(...P.map((p) => p.alive), 1), maxRec = Math.max(...P.map((p) => p.recipes), 1);
+  const path = (vals, hi, color) => {
+    const pts = vals.map((v, i) => `${(i / (vals.length - 1) * w).toFixed(1)},${(h - 4 - (v / hi) * (h - 8)).toFixed(1)}`);
+    return `<polyline fill="none" stroke="${color}" stroke-width="2" points="${pts.join(" ")}"/>`;
+  };
+  const births = P.reduce((a, p) => a + p.born, 0), deaths = P.reduce((a, p) => a + p.died, 0), trades = P.reduce((a, p) => a + p.trades, 0);
+  const last = P[P.length - 1];
+  $("history").innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Population and know-how over the whole run">
+      ${path(P.map((p) => p.alive), maxAlive, "#2f7fbf")}${path(P.map((p) => p.recipes), maxRec, "#7a5a3a")}</svg>
+    <p class="legend"><span style="color:#2f7fbf">people ${last.alive}</span> · <span style="color:#7a5a3a">recipes known per person ${last.recipes}</span>
+    · turns 0–${last.turn} · ${births} born, ${deaths} died, ${trades} trades, ${last.buildings} buildings standing</p>`;
+}
+
+function appendFrame(m) {
+  if (m.history && R.history) {
+    const P = R.history.points;
+    if (!P.length || m.history.turn > P[P.length - 1].turn) P.push(m.history);
+    if (P.length > 2500) R.history.points = P.filter((_, i) => i % 2 === 1);
+  }
+  const atEnd = frame >= R.frames.length - 1;
+  R.frames.push(fillForward(m.frame, R.frames[R.frames.length - 1]));
+  tiles.push({ ...(tiles.length ? tiles[tiles.length - 1] : R.initial.tiles), ...m.frame.tiles });
+  if (m.people) R.people = m.people;
+  if (m.series && R.series) {
+    for (const k of ["turn", "pop", "generation", "known"]) R.series[k].push(m.series[k]);
+    for (const g of Object.keys(R.series.genes)) R.series.genes[g].push(m.series.genes[g]);
+  }
+  R.meta.turns = m.turns;
+  if (R.frames.length > MAX_LIVE_FRAMES) {
+    R.frames.shift(); tiles.shift();
+    if (R.series) { for (const k of ["turn", "pop", "generation", "known"]) R.series[k].shift(); for (const g of Object.keys(R.series.genes)) R.series.genes[g].shift(); }
+    frame = Math.max(0, frame - 1);
+  }
+  $("scrub").max = R.frames.length - 1;
+  if (liveStatus) liveStatus.turn = m.turns;
+  if (follow && atEnd) show(R.frames.length - 1); else $("scrub").value = frame;
+  drawHistory();
+  setLiveUI();
+}
+
+async function connectLive() {
+  LIVE = true;
+  $("openlink").hidden = true;
+  $("links").hidden = false;                      // U9: the 3D view and the paper are a click away
+  document.title = "civsim live";
+  try {
+    const init = await (await fetch("/init")).json();
+    liveStatus = init.status;
+    if (!init.frames.length) init.frames = [];
+    load(init);
+    $("title").textContent = `${R.meta.name}, live`;
+    if (R.frames.length) show(R.frames.length - 1);
+    drawHistory();
+  } catch (err) {
+    $("loaderr").textContent = `Couldn't reach the world server: ${err.message}`;
+    $("app").innerHTML = `<p class="loading">Couldn't reach the world server (${esc(err.message)}). Is it running? Reload to try again.</p>`;
+    return;
+  }
+  setLiveUI();
+  const es = new EventSource("/stream");
+  es.onopen = () => { $("loaderr").textContent = ""; };
+  es.onerror = () => { $("loaderr").textContent = "Lost the server; reconnecting…"; };
+  es.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.status) { liveStatus = m.status; setLiveUI(); }
+    if (m.frame) appendFrame(m);
+  };
+}
+
+if (EMBEDDED === "LIVE") connectLive();
+else if (EMBEDDED) load(EMBEDDED);
+else $("app").innerHTML = `<p class="empty">Open a replay to watch a run. Build one from a run log with <code>python -m civsim.sim.replay runs/your-run.jsonl</code>.</p>`;
+</script>
+</body>
+</html>

@@ -1,0 +1,273 @@
+{
+  "name": "hex-valley",
+  "grid": "hex",
+  "seed": 42,
+  "day_length": 10,
+  "map": [
+    "FFFGGGGRR",
+    "FFGGGGGRR",
+    "FFGGWWGGR",
+    "FGGWWWGGG",
+    "FGGGWWGGG",
+    "FFGGGGGGF",
+    "FFGGGGGFF",
+    "FFFGGGFFF"
+  ],
+  "terrain": {
+    "G": {
+      "name": "grass",
+      "walkable": true,
+      "buildable": true,
+      "resources": {
+        "berries": 2
+      }
+    },
+    "F": {
+      "name": "forest",
+      "walkable": true,
+      "buildable": false,
+      "resources": {
+        "wood": 6,
+        "berries": 1
+      }
+    },
+    "W": {
+      "name": "water",
+      "walkable": false,
+      "buildable": false,
+      "resources": {
+        "fish": 5
+      }
+    },
+    "R": {
+      "name": "rock",
+      "walkable": true,
+      "buildable": false,
+      "resources": {
+        "stone": 6
+      }
+    }
+  },
+  "resources": {
+    "wood": {
+      "regen_every": 8
+    },
+    "stone": {
+      "regen_every": 0
+    },
+    "berries": {
+      "food": true,
+      "nutrition": 2,
+      "regen_every": 5
+    },
+    "fish": {
+      "food": true,
+      "nutrition": 4,
+      "regen_every": 4,
+      "gather_from": "adjacent",
+      "requires_tool": "fishing_rod"
+    }
+  },
+  "recipes": {
+    "stone_axe": {
+      "kind": "item",
+      "cost": {
+        "wood": 1,
+        "stone": 2
+      },
+      "description": "Doubles wood gathered."
+    },
+    "fishing_rod": {
+      "kind": "item",
+      "cost": {
+        "wood": 2
+      },
+      "description": "Lets you catch fish from the water's edge."
+    },
+    "basket": {
+      "kind": "item",
+      "cost": {
+        "wood": 3
+      },
+      "description": "Doubles berries gathered.",
+      "discover": {
+        "after": {
+          "gathered:berries": 10
+        }
+      }
+    },
+    "fire": {
+      "kind": "building",
+      "cost": {
+        "wood": 3,
+        "stone": 1
+      },
+      "description": "Food eaten within 1 tile is cooked: +1 for berries, +2 for fish.",
+      "effects": {
+        "cook_bonus": {
+          "berries": 1,
+          "fish": 2
+        },
+        "radius": 1
+      }
+    },
+    "hut": {
+      "kind": "building",
+      "cost": {
+        "wood": 6,
+        "stone": 2
+      },
+      "description": "Resting within 1 tile recovers 3 extra energy.",
+      "effects": {
+        "rest_bonus": 3,
+        "radius": 1
+      }
+    },
+    "farm": {
+      "kind": "building",
+      "cost": {
+        "wood": 2,
+        "berries": 3
+      },
+      "requires_known": [
+        "hut"
+      ],
+      "description": "Turns its tile into a berry patch: holds up to 6 berries, regrows every 2 turns.",
+      "effects": {
+        "tile_resources": {
+          "berries": {
+            "max": 6,
+            "regen_every": 2
+          }
+        }
+      },
+      "discover": {
+        "requires_known": [
+          "hut"
+        ],
+        "after": {
+          "gathered:berries": 15,
+          "built": 1
+        }
+      }
+    },
+    "storehouse": {
+      "kind": "building",
+      "cost": {
+        "wood": 8,
+        "stone": 4
+      },
+      "description": "Its owner can carry 10 more things.",
+      "effects": {
+        "owner_capacity": 10
+      },
+      "discover": {
+        "requires_known": [
+          "hut"
+        ],
+        "after": {
+          "gathered": 40,
+          "built": 1
+        }
+      }
+    },
+    "market": {
+      "kind": "building",
+      "cost": {
+        "wood": 6,
+        "stone": 6
+      },
+      "description": "Trade offers made within 1 tile of a market reach anyone within 6 tiles.",
+      "effects": {
+        "trade_range": 6,
+        "radius": 1
+      },
+      "discover": {
+        "after": {
+          "trade_completed": 2
+        }
+      }
+    }
+  },
+  "body": {
+    "max_satiety": 10,
+    "max_health": 5,
+    "hunger_every": 3,
+    "starve_damage": 1,
+    "heal_every": 5,
+    "heal_min_satiety": 6
+  },
+  "items": {
+    "stone_axe": {
+      "gather_bonus": {
+        "wood": 2
+      }
+    },
+    "fishing_rod": {
+      "enables": [
+        "fish"
+      ]
+    },
+    "basket": {
+      "gather_bonus": {
+        "berries": 2
+      }
+    }
+  },
+  "people": [
+    {
+      "id": "ada",
+      "name": "Ada",
+      "pos": [
+        2,
+        1
+      ],
+      "traits": [
+        "curious",
+        "likes making things",
+        "impatient"
+      ],
+      "known_recipes": [
+        "hut",
+        "stone_axe"
+      ],
+      "inventory": {}
+    },
+    {
+      "id": "bram",
+      "name": "Bram",
+      "pos": [
+        3,
+        4
+      ],
+      "traits": [
+        "cautious",
+        "likes the water",
+        "hoards food"
+      ],
+      "known_recipes": [
+        "hut",
+        "fishing_rod"
+      ],
+      "inventory": {}
+    },
+    {
+      "id": "cleo",
+      "name": "Cleo",
+      "pos": [
+        7,
+        5
+      ],
+      "traits": [
+        "social",
+        "enjoys bargaining",
+        "gets bored easily"
+      ],
+      "known_recipes": [
+        "hut",
+        "fire"
+      ],
+      "inventory": {}
+    }
+  ]
+}

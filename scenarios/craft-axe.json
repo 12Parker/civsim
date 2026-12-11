@@ -1,0 +1,6 @@
+{"about": "Someone who knows the stone axe gathers for it and makes one",
+ "world": "base", "seed": 3,
+ "people": [{"id": "ada", "name": "Ada", "pos": [2, 2], "traits": ["likes making things"],
+             "known_recipes": ["stone_axe"], "inventory": {}}],
+ "turns": 120,
+ "expect": [{"event": "crafted", "actor": "ada", "data": {"item": "stone_axe"}}, {"has": {"ada": {"stone_axe": 1}}}]}

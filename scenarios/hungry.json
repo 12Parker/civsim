@@ -1,0 +1,5 @@
+{"about": "A hungry person finds food and lives",
+ "world": "base", "seed": 2,
+ "people": [{"id": "ada", "name": "Ada", "pos": [1, 4], "satiety": 2, "known_recipes": [], "inventory": {}}],
+ "turns": 80,
+ "expect": [{"event": "ate", "actor": "ada", "before_turn": 20}, {"no_event": "died"}, {"alive": ["ada"]}]}

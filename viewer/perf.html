@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Performance · civsim</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f4f3ef; --surface-1: #fcfcfb; --line: #e2e0d9; --grid: #ecebe6;
+    --text-primary: #0b0b0b; --text-secondary: #52514e; --text-muted: #7a7974;
+    --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface-0: #121211; --surface-1: #1a1a19; --line: #33322f; --grid: #262624;
+      --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+      --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface-0: #121211; --surface-1: #1a1a19; --line: #33322f; --grid: #262624;
+    --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary); font: 14px/1.45 system-ui, -apple-system, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  h1 { font-size: 20px; margin: 0; }
+  .controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .controls button, .controls a { font: inherit; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--line);
+                                   border-radius: 6px; padding: 4px 10px; cursor: pointer; text-decoration: none; }
+  .controls button.on { border-color: var(--text-primary); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+  .card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 10px; padding: 12px 12px 8px; position: relative; }
+  .card h2 { font-size: 14px; margin: 0 0 2px; }
+  .card .sub { color: var(--text-secondary); font-size: 12px; margin-bottom: 6px; min-height: 17px; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+  .legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 5px; border-radius: 1px; }
+  svg { display: block; width: 100%; height: 190px; overflow: visible; }
+  .axis text { fill: var(--text-muted); font-size: 11px; }
+  .axis line { stroke: var(--grid); }
+  .tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--line); border-radius: 6px;
+         padding: 5px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); white-space: nowrap; display: none; z-index: 2; }
+  .tip b { font-weight: 600; }
+  .empty { color: var(--text-muted); padding: 60px 0; text-align: center; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--text-secondary); }
+  pre { background: var(--surface-1); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow: auto; font-size: 12px; }
+  table { border-collapse: collapse; font-size: 12px; width: 100%; }
+  th, td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--grid); }
+  th:first-child, td:first-child { text-align: left; }
+</style>
+</head>
+<body>
+<main class="viz-root">
+  <header>
+    <h1>Performance</h1>
+    <div class="controls" role="group" aria-label="Time range">
+      <button data-min="15">15 min</button><button data-min="60" class="on">1 hour</button><button data-min="360">6 hours</button>
+      <button data-min="1440">24 hours</button><a href="/3d">3D view</a>
+    </div>
+  </header>
+  <div class="grid" id="charts"></div>
+  <details><summary>Summary (as GET /perf?format=text)</summary><pre id="text">…</pre></details>
+  <details><summary>Table view</summary><div id="table"></div></details>
+</main>
+<script>
+// The numbers the server keeps (civsim/sim/perf.py): each open 3D page's 20-second reports, and the sim's time per
+// turn. One chart per measure (one unit, one axis); one line per viewer, coloured in a fixed order.
+const $ = (id) => document.getElementById(id);
+let MIN = 60, DATA = null;
+const SERIES = ["var(--series-1)", "var(--series-2)", "var(--series-3)"];
+const CHARTS = [
+  { key: "fps", title: "Frames per second", unit: "fps", from: "viewers", note: "higher is better" },
+  { key: "frame_ms", title: "Frame time, median", unit: "ms", from: "viewers", note: "lower is better" },
+  { key: "frame_p95", title: "Frame time, worst 5%", unit: "ms", from: "viewers", note: "the stutter you feel" },
+  { key: "gpu_ms", title: "GPU time a frame", unit: "ms", from: "viewers", note: "WebGPU timestamps" },
+  { key: "cpu_ms", title: "CPU time a frame", unit: "ms", from: "viewers", note: "the viewer's own loop" },
+  { key: "turn", title: "Simulation time a turn", unit: "ms", from: "server", note: "the sim, without waiting for minds" },
+];
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const clock = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+function lines(c) {                                  // [{name, pts: [[t, v, row]]}]
+  if (c.from === "server") return [{ name: "server", pts: (DATA.turns || []).map(([t, v]) => [t, v, null]) }];
+  const vs = Object.entries(DATA.viewers || {}).sort((a, b) => b[1].length - a[1].length);
+  const top = vs.slice(0, 2), rest = vs.slice(2).flatMap(([, rs]) => rs).sort((a, b) => a.t - b.t);
+  const out = top.map(([client, rs], i) => ({ name: `viewer ${client.slice(0, 4)} (${rs.at(-1)?.quality || "?"})`,
+                                               pts: rs.filter((r) => r[c.key] != null).map((r) => [r.t, r[c.key], r]) }));
+  if (rest.length) out.push({ name: `${vs.length - 2} other viewers`, pts: rest.filter((r) => r[c.key] != null).map((r) => [r.t, r[c.key], r]) });
+  return out.filter((l) => l.pts.length);
+}
+
+function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v || 1)), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
+
+function chart(c) {
+  const ls = lines(c), card = document.createElement("div");
+  card.className = "card";
+  const last = ls.map((l) => l.pts.at(-1)?.[1]).filter((v) => v != null);
+  card.innerHTML = `<h2>${c.title}</h2><div class="sub">${last.length ? `now ${last.map((v) => `${(+v).toFixed(1)} ${c.unit}`).join(" · ")} · ` : ""}${c.note}</div>`;
+  if (!ls.length) { card.innerHTML += `<div class="empty">No ${c.from === "server" ? "turns" : "viewer reports"} in this range${c.from === "server" ? "" : ": open /3d on this server"}.</div>`; return card; }
+  const W = 600, H = 190, L = 40, Rr = 8, T = 8, B = 22;
+  const t1 = DATA.now, t0 = t1 - MIN * 60;
+  const ymax = niceMax(Math.max(...ls.flatMap((l) => l.pts.map((p) => p[1])))), X = (t) => L + (t - t0) / (t1 - t0) * (W - L - Rr), Y = (v) => T + (1 - v / ymax) * (H - T - B);
+  let g = `<g class="axis">`;
+  for (let k = 0; k <= 4; k++) { const v = ymax * k / 4, y = Y(v); g += `<line x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${+v.toFixed(1)}</text>`; }
+  for (let k = 0; k <= 4; k++) { const t = t0 + (t1 - t0) * k / 4; g += `<text x="${X(t)}" y="${H - 4}" text-anchor="${k === 0 ? "start" : k === 4 ? "end" : "middle"}">${clock(t)}</text>`; }
+  g += `</g>`;
+  ls.forEach((l, i) => {
+    const pts = l.pts.filter((p) => p[0] >= t0);
+    let d = "", prev = null;
+    for (const [t, v] of pts) { d += `${prev != null && t - prev < 120 ? "L" : "M"}${X(t).toFixed(1)},${Y(v).toFixed(1)}`; prev = t; }   // gaps where a viewer was away
+    g += `<path d="${d}" fill="none" stroke="${SERIES[i]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (pts.length < 3) g += pts.map(([t, v]) => `<circle cx="${X(t)}" cy="${Y(v)}" r="4" fill="${SERIES[i]}" stroke="var(--surface-1)" stroke-width="2"/>`).join("");
+  });
+  g += `<line class="cross" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--text-muted)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  card.innerHTML += `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)} over the last ${MIN} minutes">${g}<rect x="${L}" y="0" width="${W - L - Rr}" height="${H}" fill="transparent"/></svg>`
+    + (ls.length > 1 ? `<div class="legend">${ls.map((l, i) => `<span><i style="background:${SERIES[i]}"></i>${esc(l.name)}</span>`).join("")}</div>` : "")
+    + `<div class="tip"></div>`;
+  const svg = card.querySelector("svg"), tip = card.querySelector(".tip"), cross = card.querySelector(".cross");
+  svg.addEventListener("pointermove", (e) => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, t = t0 + (x - L) / (W - L - Rr) * (t1 - t0);
+    const rows = ls.map((l, i) => { const p = l.pts.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a); return [l, i, p]; })
+                   .filter(([, , p]) => Math.abs(p[0] - t) < (t1 - t0) / 40);
+    if (!rows.length) { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); return; }
+    const tx = rows[0][2][0];
+    cross.setAttribute("x1", X(tx)); cross.setAttribute("x2", X(tx)); cross.setAttribute("visibility", "visible");
+    tip.innerHTML = `<div>${clock(tx)}</div>` + rows.map(([l, i, p]) => `<div><i style="display:inline-block;width:10px;height:2px;background:${SERIES[i]};vertical-align:middle;margin-right:5px"></i>${ls.length > 1 ? esc(l.name) + ": " : ""}<b>${(+p[1]).toFixed(1)} ${c.unit}</b>${p[2]?.view ? ` · ${esc(p[2].view)}` : ""}</div>`).join("");
+    tip.style.display = "block";
+    const cx = e.clientX - card.getBoundingClientRect().left;
+    tip.style.left = `${Math.min(cx + 12, card.clientWidth - tip.offsetWidth - 4)}px`; tip.style.top = "40px";
+  });
+  svg.addEventListener("pointerleave", () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); });
+  return card;
+}
+
+function table() {
+  const rows = Object.entries(DATA.viewers || {}).flatMap(([c, rs]) => rs.map((r) => ({ c, ...r }))).sort((a, b) => b.t - a.t).slice(0, 200);
+  $("table").innerHTML = rows.length ? `<table><tr><th>time</th><th>viewer</th><th>view</th><th>fps</th><th>frame ms</th><th>worst 5% ms</th><th>GPU ms</th><th>CPU ms</th></tr>`
+    + rows.map((r) => `<tr><td>${clock(r.t)}</td><td>${esc(r.c.slice(0, 4))}</td><td>${esc(r.view || "")}</td><td>${r.fps ?? ""}</td><td>${r.frame_ms ?? ""}</td><td>${r.frame_p95 ?? ""}</td><td>${r.gpu_ms ?? ""}</td><td>${r.cpu_ms ?? ""}</td></tr>`).join("") + `</table>`
+    : `<p class="empty">No viewer reports in this range.</p>`;
+}
+
+async function load() {
+  try {
+    DATA = await fetch(`/perf?series=1&minutes=${MIN}`).then((r) => r.json());
+    const box = $("charts"); box.innerHTML = "";
+    for (const c of CHARTS) box.appendChild(chart(c));
+    table();
+    $("text").textContent = await fetch(`/perf?format=text&minutes=${MIN}`).then((r) => r.text());
+  } catch (e) { $("charts").innerHTML = `<p class="empty">Couldn't reach the server (${esc(e.message)}).</p>`; }
+}
+document.querySelectorAll("[data-min]").forEach((b) => b.onclick = () => {
+  MIN = +b.dataset.min; document.querySelectorAll("[data-min]").forEach((x) => x.classList.toggle("on", x === b)); load();
+});
+load();
+setInterval(load, 20000);
+</script>
+</body>
+</html>

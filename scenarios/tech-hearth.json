@@ -1,0 +1,7 @@
+{"about": "A small people in a tech world study their way out of the Stone Age",
+ "world": {"gen": {"seed": 7, "width": 40, "height": 30, "founders": 4, "bands": 1, "geo": true, "fire": true, "build": true,
+                   "society": true, "hunger": false, "tech": true}},
+ "seed": 2,
+ "turns": 800,
+ "expect": [{"event": "studied", "at_least": 30}, {"event": "discovered", "data": {"idea": true}, "at_least": 2},
+            {"event": "era_reached", "data": {"era": "hearth"}}, {"no_event": "era_lost"}]}

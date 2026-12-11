@@ -1,0 +1,26 @@
+[project]
+name = "civsim"
+version = "0.1.0"
+description = "A small Civ-like world where autonomous minds live, gather, build and trade."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["civsim*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 125
+target-version = "py311"
+
+[tool.ruff.lint]
+# pyflakes (unused names, undefined names, shadowing) and the pycodestyle errors; real bugs over style
+select = ["F", "E", "W", "B006", "B008"]
+ignore = ["E501", "E701", "E702", "E731", "E741"]

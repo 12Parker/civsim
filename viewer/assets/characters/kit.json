@@ -1,0 +1,309 @@
+{
+ "credits": "People: KayKit Adventurers 2.0 by Kay Lousberg (www.kaylousberg.com), CC0 1.0. Outfits and heads mixed on the shared Medium rig. Work, rest and movement: KayKit Character Animations 1.1 by Kay Lousberg, CC0 1.0.",
+ "rig": "Medium",
+ "outfits": {
+  "Barbarian": {
+   "file": "Barbarian.glb",
+   "meshes": [
+    "Barbarian_Body",
+    "Barbarian_ArmLeft",
+    "Barbarian_ArmRight",
+    "Barbarian_LegLeft",
+    "Barbarian_LegRight"
+   ],
+   "styles": [
+    "barbarian_texture_alt_A.png",
+    "barbarian_texture_alt_B.png",
+    "barbarian_texture_alt_C.png"
+   ]
+  },
+  "Druid": {
+   "file": "Druid.glb",
+   "meshes": [
+    "Druid_Body",
+    "Druid_ArmLeft",
+    "Druid_ArmRight",
+    "Druid_LegLeft",
+    "Druid_LegRight"
+   ],
+   "styles": [
+    "druid_texture_alt_A.png",
+    "druid_texture_alt_B.png",
+    "druid_texture_alt_C.png"
+   ]
+  },
+  "Engineer": {
+   "file": "Engineer.glb",
+   "meshes": [
+    "Engineer_Body",
+    "Engineer_ArmLeft",
+    "Engineer_ArmRight",
+    "Engineer_LegLeft",
+    "Engineer_LegRight"
+   ],
+   "styles": [
+    "engineer_texture_alt_A.png",
+    "engineer_texture_alt_B.png",
+    "engineer_texture_alt_C.png"
+   ]
+  },
+  "Knight": {
+   "file": "Knight.glb",
+   "meshes": [
+    "Knight_Body",
+    "Knight_ArmLeft",
+    "Knight_ArmRight",
+    "Knight_LegLeft",
+    "Knight_LegRight"
+   ],
+   "styles": [
+    "knight_texture_alt_A.png",
+    "knight_texture_alt_B.png",
+    "knight_texture_alt_C.png"
+   ]
+  },
+  "Mage": {
+   "file": "Mage.glb",
+   "meshes": [
+    "Mage_Body",
+    "Mage_ArmLeft",
+    "Mage_ArmRight",
+    "Mage_LegLeft",
+    "Mage_LegRight"
+   ],
+   "styles": [
+    "mage_texture_alt_A.png",
+    "mage_texture_alt_B.png",
+    "mage_texture_alt_C.png"
+   ]
+  },
+  "Ranger": {
+   "file": "Ranger.glb",
+   "meshes": [
+    "Ranger_Body",
+    "Ranger_ArmLeft",
+    "Ranger_ArmRight",
+    "Ranger_LegLeft",
+    "Ranger_LegRight"
+   ],
+   "styles": [
+    "ranger_texture_alt_A.png",
+    "ranger_texture_alt_B.png",
+    "ranger_texture_alt_C.png"
+   ]
+  },
+  "Rogue": {
+   "file": "Rogue.glb",
+   "meshes": [
+    "Rogue_Body",
+    "Rogue_ArmLeft",
+    "Rogue_ArmRight",
+    "Rogue_LegLeft",
+    "Rogue_LegRight"
+   ],
+   "styles": [
+    "rogue_texture_alt_A.png",
+    "rogue_texture_alt_B.png",
+    "rogue_texture_alt_C.png"
+   ]
+  }
+ },
+ "heads": {
+  "Barbarian": {
+   "file": "Barbarian.glb",
+   "mesh": "Barbarian_Head"
+  },
+  "Druid": {
+   "file": "Druid.glb",
+   "mesh": "Druid_Head"
+  },
+  "Engineer": {
+   "file": "Engineer.glb",
+   "mesh": "Engineer_Head"
+  },
+  "Knight": {
+   "file": "Knight.glb",
+   "mesh": "Knight_Head"
+  },
+  "Mage": {
+   "file": "Mage.glb",
+   "mesh": "Mage_Head"
+  },
+  "Ranger": {
+   "file": "Ranger.glb",
+   "mesh": "Ranger_Head"
+  },
+  "Rogue": {
+   "file": "Rogue.glb",
+   "mesh": "Rogue_Head"
+  }
+ },
+ "clips": {
+  "Idle_A": "Rig_Medium_General.glb",
+  "Idle_B": "Rig_Medium_General.glb",
+  "Interact": "Rig_Medium_General.glb",
+  "PickUp": "Rig_Medium_General.glb",
+  "Use_Item": "Rig_Medium_General.glb",
+  "Throw": "Rig_Medium_General.glb",
+  "Hit_A": "Rig_Medium_General.glb",
+  "Death_A": "Rig_Medium_General.glb",
+  "Spawn_Ground": "Rig_Medium_General.glb",
+  "Walking_A": "Rig_Medium_MovementBasic.glb",
+  "Walking_C": "Rig_Medium_MovementBasic.glb",
+  "Running_A": "Rig_Medium_MovementBasic.glb",
+  "Chopping": "Anim_Tools.glb",
+  "Digging": "Anim_Tools.glb",
+  "Pickaxing": "Anim_Tools.glb",
+  "Hammering": "Anim_Tools.glb",
+  "Sawing": "Anim_Tools.glb",
+  "Working_A": "Anim_Tools.glb",
+  "Working_B": "Anim_Tools.glb",
+  "Fishing_Cast": "Anim_Tools.glb",
+  "Fishing_Idle": "Anim_Tools.glb",
+  "Fishing_Reeling": "Anim_Tools.glb",
+  "Fishing_Catch": "Anim_Tools.glb",
+  "Sit_Floor_Down": "Anim_Simulation.glb",
+  "Sit_Floor_Idle": "Anim_Simulation.glb",
+  "Sit_Floor_StandUp": "Anim_Simulation.glb",
+  "Lie_Down": "Anim_Simulation.glb",
+  "Lie_Idle": "Anim_Simulation.glb",
+  "Lie_StandUp": "Anim_Simulation.glb",
+  "Waving": "Anim_Simulation.glb",
+  "Cheering": "Anim_Simulation.glb",
+  "Sneaking": "Anim_MovementAdvanced.glb",
+  "Crouching": "Anim_MovementAdvanced.glb",
+  "Ranged_Bow_Release": "Anim_CombatRanged.glb",
+  "Ranged_Magic_Spellcasting": "Anim_CombatRanged.glb"
+ },
+ "accessories": {
+  "bear_hat": {
+   "file": "Barbarian.glb",
+   "mesh": "Barbarian_BearHat",
+   "tint": null
+  },
+  "backpack": {
+   "file": "Druid.glb",
+   "mesh": "Druid_Backpack",
+   "tint": null
+  },
+  "quiver": {
+   "file": "Ranger.glb",
+   "mesh": "Ranger_Quiver",
+   "tint": null
+  },
+  "cape": {
+   "file": "Ranger.glb",
+   "mesh": "Ranger_Cape",
+   "tint": "hide"
+  }
+ },
+ "props": {
+  "axe": {
+   "file": "prop_axe_1handed.glb",
+   "scale": 1.0,
+   "tint": null
+  },
+  "axe_copper": {
+   "file": "prop_axe_1handed.glb",
+   "scale": 1.0,
+   "tint": "copper"
+  },
+  "spear": {
+   "file": "prop_arrow_bow.glb",
+   "scale": 3.0,
+   "tint": null
+  },
+  "knife": {
+   "file": "prop_dagger.glb",
+   "scale": 1.0,
+   "tint": null
+  },
+  "rod": {
+   "file": "prop_druid_staff.glb",
+   "scale": 1.0,
+   "tint": null
+  },
+  "bow": {
+   "file": "prop_bow_withString.glb",
+   "scale": 1.0,
+   "tint": null
+  },
+  "wand": {
+   "file": "prop_wand.glb",
+   "scale": 1.0,
+   "tint": null
+  },
+  "t_hammer": {
+   "file": "tool_hammer.glb",
+   "scale": 4.0,
+   "tint": null
+  },
+  "t_shovel": {
+   "file": "tool_shovel.glb",
+   "scale": 3.5,
+   "tint": null
+  },
+  "t_spear": {
+   "file": "tool_spear.glb",
+   "scale": 3.7,
+   "tint": null
+  },
+  "t_torch": {
+   "file": "tool_torch_lit.glb",
+   "scale": 0.9,
+   "tint": null
+  },
+  "t_book": {
+   "file": "tool_spellbook_open.glb",
+   "scale": 0.55,
+   "tint": null
+  }
+ },
+ "files": [
+  "Anim_CombatRanged.glb",
+  "Anim_MovementAdvanced.glb",
+  "Anim_Simulation.glb",
+  "Anim_Tools.glb",
+  "Barbarian.glb",
+  "Druid.glb",
+  "Engineer.glb",
+  "Knight.glb",
+  "Mage.glb",
+  "Ranger.glb",
+  "Rig_Medium_General.glb",
+  "Rig_Medium_MovementBasic.glb",
+  "Rogue.glb",
+  "barbarian_texture_alt_A.png",
+  "barbarian_texture_alt_B.png",
+  "barbarian_texture_alt_C.png",
+  "druid_texture_alt_A.png",
+  "druid_texture_alt_B.png",
+  "druid_texture_alt_C.png",
+  "engineer_texture_alt_A.png",
+  "engineer_texture_alt_B.png",
+  "engineer_texture_alt_C.png",
+  "knight_texture_alt_A.png",
+  "knight_texture_alt_B.png",
+  "knight_texture_alt_C.png",
+  "mage_texture_alt_A.png",
+  "mage_texture_alt_B.png",
+  "mage_texture_alt_C.png",
+  "prop_arrow_bow.glb",
+  "prop_axe_1handed.glb",
+  "prop_bow_withString.glb",
+  "prop_dagger.glb",
+  "prop_druid_staff.glb",
+  "prop_wand.glb",
+  "ranger_texture_alt_A.png",
+  "ranger_texture_alt_B.png",
+  "ranger_texture_alt_C.png",
+  "rogue_texture_alt_A.png",
+  "rogue_texture_alt_B.png",
+  "rogue_texture_alt_C.png",
+  "tool_hammer.glb",
+  "tool_shovel.glb",
+  "tool_spear.glb",
+  "tool_spellbook_open.glb",
+  "tool_torch_lit.glb"
+ ]
+}

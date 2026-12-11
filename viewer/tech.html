@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ideas · civsim</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f3ef; --card: #fcfcfb; --line: #e2e0d9; --ink: #1d1c1a; --muted: #6f6d67; --faint: #a19e96;
+    --known: #2a78d6; --known-bg: #e6effb; --book: #8a5a12; --book-bg: #f8eedc; --lost: #a33a2f; --lost-bg: #f7e4e1;
+    --magic: #6250d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --bg: #121211; --card: #1a1a19; --line: #33322f; --ink: #f0efec; --muted: #b3b1a8; --faint: #77756f;
+      --known: #5a9be8; --known-bg: #1b2a3d; --book: #d9a24e; --book-bg: #33280f; --lost: #e5786b; --lost-bg: #3a1d19;
+      --magic: #9085e9;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #121211; --card: #1a1a19; --line: #33322f; --ink: #f0efec; --muted: #b3b1a8; --faint: #77756f;
+    --known: #5a9be8; --known-bg: #1b2a3d; --book: #d9a24e; --book-bg: #33280f; --lost: #e5786b; --lost-bg: #3a1d19;
+    --magic: #9085e9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 16px; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  h1 { font-size: 20px; margin: 0; }
+  .links a, .tabs button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+                           border-radius: 6px; padding: 4px 10px; text-decoration: none; cursor: pointer; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 6px; }
+  .tabs button.on { border-color: var(--ink); font-weight: 600; }
+  .summary { color: var(--muted); margin: 4px 0 12px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px;
+                         vertical-align: -1px; border: 1px solid var(--line); }
+  .legend .k::before { background: var(--known-bg); border-color: var(--known); }
+  .legend .b::before { background: var(--book-bg); border-color: var(--book); }
+  .legend .l::before { background: var(--lost-bg); border-color: var(--lost); }
+  .legend .n::before { background: var(--card); }
+  .eras { display: grid; grid-template-columns: repeat(6, minmax(170px, 1fr)); gap: 10px; overflow-x: auto; padding-bottom: 8px; }
+  .era h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
+  .era.reached h2 { color: var(--ink); }
+  .era.reached h2::after { content: " ✓"; color: var(--known); }
+  .idea { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; margin-bottom: 7px; }
+  .idea b { font-weight: 600; text-transform: capitalize; }
+  .idea small { display: block; color: var(--muted); font-size: 12px; }
+  .idea .opens { color: var(--faint); font-size: 11px; margin-top: 3px; }
+  .idea.known { background: var(--known-bg); border-color: var(--known); }
+  .idea.book { background: var(--book-bg); border-color: var(--book); }
+  .idea.lost { background: var(--lost-bg); border-color: var(--lost); }
+  .idea .tag { float: right; font-size: 11px; color: var(--muted); }
+  .idea.magic b::before { content: "✦ "; color: var(--magic); }
+  .empty { color: var(--muted); padding: 60px 0; text-align: center; }
+  @media (max-width: 700px) { .eras { grid-template-columns: repeat(6, 78vw); } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title">Ideas</h1>
+    <div class="links"><a href="/3d">3D view</a> <a href="/paper">The Gazette</a></div>
+  </header>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Peoples"></div>
+  <p class="summary" id="summary"></p>
+  <div class="legend"><span class="k">known by someone living</span><span class="b">kept only in a library book</span>
+    <span class="l">lost</span><span class="n">not yet</span><span>✦ magic</span></div>
+  <div class="eras" id="eras"><p class="empty">Loading…</p></div>
+</main>
+<script>
+// The tech tree (civsim/world/tech.py) and what each people knows: from GET /tech, every 20 s.
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const word = (s) => String(s).replace(/_/g, " ");
+let DATA = null, BAND = new URLSearchParams(location.search).get("band");
+
+function draw() {
+  const d = DATA;
+  if (!d.enabled) { $("eras").innerHTML = `<p class="empty">This world has no technology (generate it with <code>--tech</code>).</p>`; return; }
+  const bands = Object.keys(d.peoples);
+  if (!BAND || !(BAND in d.peoples)) BAND = bands[0];
+  $("tabs").innerHTML = bands.map((b) => `<button role="tab" aria-selected="${b === BAND}" class="${b === BAND ? "on" : ""}" data-b="${b}">${esc(d.peoples[b].name)} · ${esc(d.peoples[b].era_name)}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((x) => x.onclick = () => { BAND = x.dataset.b; draw(); });
+  const P = d.peoples[BAND];
+  if (!P) { $("eras").innerHTML = `<p class="empty">No peoples yet.</p>`; return; }
+  const known = new Set(Object.keys(P.knowers)), books = new Set(P.books), lost = P.lost || {};
+  const all = Object.keys(d.tree), held = all.filter((n) => known.has(n) || books.has(n)).length;
+  $("title").textContent = `Ideas · the ${P.name}`;
+  $("summary").textContent = `${P.era_name[0].toUpperCase() + P.era_name.slice(1)}: ${held} of ${all.length} ideas held by ${P.people} living people`
+    + (books.size ? `, ${[...books].filter((n) => !known.has(n)).length} of them only in books` : "")
+    + (Object.keys(lost).length ? `; ${Object.keys(lost).length} lost along the way` : "") + ` (turn ${d.turn}).`;
+  const reachedIdx = d.eras.indexOf(P.era);
+  $("eras").innerHTML = d.eras.map((e, i) => {
+    const ideas = all.filter((n) => d.tree[n].era === e).sort((a, b) => (d.tree[a].branch ? 1 : 0) - (d.tree[b].branch ? 1 : 0) || a.localeCompare(b));
+    return `<section class="era ${i <= reachedIdx ? "reached" : ""}"><h2>${esc(d.era_names[e])}</h2>` + ideas.map((n) => {
+      const t = d.tree[n], k = known.has(n), bk = !k && books.has(n), ls = !k && !bk && n in lost;
+      const cls = k ? "known" : bk ? "book" : ls ? "lost" : "";
+      const tag = k ? `${P.knowers[n]} know it` : bk ? "in a book" : ls ? `lost, turn ${lost[n]}` : `${t.insight} insight`;
+      return `<div class="idea ${cls} ${t.branch ? "magic" : ""}" title="${esc(t.requires.length ? "builds on " + t.requires.map(word).join(", ") : "")}">`
+        + `<span class="tag">${esc(tag)}</span><b>${esc(word(n))}</b><small>${esc(t.about)}</small>`
+        + (t.opens.length ? `<div class="opens">opens ${esc(t.opens.slice(0, 6).map(word).join(", "))}</div>` : "") + `</div>`;
+    }).join("") + `</section>`;
+  }).join("");
+}
+
+async function load() {
+  try { DATA = await fetch("/tech").then((r) => r.json()); draw(); }
+  catch (e) { $("eras").innerHTML = `<p class="empty">Couldn't reach the server (${esc(e.message)}).</p>`; }
+}
+load();
+setInterval(load, 20000);
+</script>
+</body>
+</html>
